@@ -28,12 +28,6 @@ pub trait ChipInterface {
     fn address(&self) -> Self::Mode;
 }
 
-pub trait Foo {
-    fn can_foo(&self) -> bool {
-        true
-    }
-}
-
 /// I2C descriptor: just the address, 7-bit by default, 10-bit via `M = u16`.
 #[derive(Debug, Clone, Copy)]
 pub struct I2cInterface<M: AddressMode + Copy = SevenBitAddress> {
@@ -60,8 +54,6 @@ impl<M: AddressMode + Copy> ChipInterface for I2cInterface<M> {
     }
 }
 
-impl<M: AddressMode + Copy> Foo for I2cInterface<M> {}
-
 /// `non_exhaustive`: construct via `Default` so fields can be added later.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
@@ -77,11 +69,10 @@ pub struct Chip<B, I: ChipInterface> {
 
 impl<B, I> Chip<B, I>
 where
-    I: ChipInterface + Foo,
+    I: ChipInterface,
     B: I2c<I::Mode>,
 {
     pub fn new(bus: B, iface: I, config: ChipConfig) -> Self {
-        let _can_foo = iface.can_foo();
         let driver = Driver::new(bus, iface.address());
         Self {
             iface,
