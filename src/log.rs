@@ -1,4 +1,4 @@
-use crate::{models::Year, ClockData};
+use crate::{ClockData, models::Year};
 
 /// Loggable newtype for [`ClockData`]
 #[derive(Debug, Copy, Clone, Default)]
