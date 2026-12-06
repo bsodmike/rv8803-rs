@@ -1,4 +1,4 @@
-use crate::{error::DriverError, rtc::registers::Register, ClockData};
+use crate::{ClockData, error::DriverError, internal::registers::Register};
 use core::fmt::Debug;
 use embedded_hal::i2c::{I2c, SevenBitAddress};
 
@@ -18,8 +18,7 @@ pub trait Updatable: Debug + Copy + Clone {
         data: &ClockData,
     ) -> Result<(), DriverError<I2C::Error>>
     where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>;
+        I2C: I2c<SevenBitAddress>;
 }
 
 impl Updatable for ClockData {
@@ -32,7 +31,6 @@ impl Updatable for ClockData {
     ) -> Result<(), DriverError<I2C::Error>>
     where
         I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
     {
         use crate::models::misc::dec_to_bcd;
 

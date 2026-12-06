@@ -17,8 +17,7 @@ pub trait Readable: Debug + Copy + Clone {
         data: &mut ClockData,
     ) -> Result<(), DriverError<I2C::Error>>
     where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>;
+        I2C: I2c<SevenBitAddress>;
 }
 
 impl Readable for ClockData {
@@ -30,7 +29,6 @@ impl Readable for ClockData {
     ) -> Result<(), DriverError<I2C::Error>>
     where
         I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
     {
         use crate::models::misc::bcd_to_dec;
 

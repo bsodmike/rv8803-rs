@@ -61,7 +61,7 @@ impl ClockData {
         self.weekday
     }
 
-    /// Day. The rtc module refers to this as "date".
+    /// Day. The internal module refers to this as "date".
     #[must_use]
     pub fn date(&self) -> u8 {
         self.date
@@ -429,11 +429,7 @@ fn pad_year<'a>(buf: &'a mut ByteMutWriter<'_>, value: u8, century: Year) -> &'a
 }
 
 fn common_padding<'a>(value: u8) -> &'a str {
-    if value < 10 {
-        "0"
-    } else {
-        ""
-    }
+    if value < 10 { "0" } else { "" }
 }
 
 #[allow(dead_code)]

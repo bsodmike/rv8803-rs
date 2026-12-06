@@ -5,15 +5,14 @@
 #![cfg_attr(docsrs, feature(doc_cfg), feature(doc_auto_cfg))]
 // #![deny(unused_imports)]
 
+pub use crate::internal::Driver;
 pub use crate::models::ClockData;
-pub use crate::rtc::Driver;
-pub use crate::rtc::DriverAsync;
 
 mod error;
 #[allow(dead_code)]
 mod formatter;
+mod internal;
 mod log;
 mod models;
-mod rtc;
 
 pub mod public;
