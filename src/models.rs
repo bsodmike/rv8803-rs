@@ -117,44 +117,41 @@ impl CurrentYear {
     }
 }
 
+#[cfg(feature = "defmt")]
 impl defmt::Format for LoggableClockData {
     fn format(&self, fmt: defmt::Formatter) {
-        let data = self.data();
+        self.with_parts(|p| {
+            defmt::write!(
+                fmt,
+                "{}:{}:{}, {}, {} {} {}",
+                p.hours,
+                p.minutes,
+                p.seconds,
+                p.weekday,
+                p.day,
+                p.month,
+                p.year,
+            );
+        });
+    }
+}
 
-        let mut buf = [0u8; 2];
-        let mut buf = ByteMutWriter::new(&mut buf[..]);
-        let hours = left_pad(&mut buf, data.hours);
+impl core::fmt::Display for LoggableClockData {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.with_parts(|p| {
+            write!(
+                f,
+                "{}:{}:{}, {}, {} {} {}",
+                p.hours, p.minutes, p.seconds, p.weekday, p.day, p.month, p.year,
+            )
+        })
+    }
+}
 
-        let mut buf = [0u8; 2];
-        let mut buf = ByteMutWriter::new(&mut buf[..]);
-        let minutes = left_pad(&mut buf, data.minutes);
-
-        let mut buf = [0u8; 2];
-        let mut buf = ByteMutWriter::new(&mut buf[..]);
-        let seconds = left_pad(&mut buf, data.seconds);
-
-        let mut buf = [0u8; 2];
-        let mut buf = ByteMutWriter::new(&mut buf[..]);
-        let day = left_pad(&mut buf, data.date);
-
-        let month = Month::from(data.month);
-        let weekday = Weekday::from(data.weekday);
-
-        let mut buf = [0u8; 4];
-        let mut buf = ByteMutWriter::new(&mut buf[..]);
-        let year = pad_year(&mut buf, data.year, self.century());
-
-        defmt::write!(
-            fmt,
-            "{}:{}:{}, {}, {} {} {}",
-            hours,
-            minutes,
-            seconds,
-            weekday,
-            day,
-            month,
-            year,
-        );
+// Optional: so `{:?}` works with rprintln!/log too.
+impl core::fmt::Debug for LoggableClockData {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(self, f)
     }
 }
 
@@ -185,6 +182,7 @@ pub enum Weekday {
 //         Self::into(value.into())
 //     }
 // }
+
 #[allow(dead_code)]
 #[allow(clippy::match_same_arms)]
 impl Weekday {
@@ -202,23 +200,32 @@ impl Weekday {
             _ => Self::Sunday,
         }
     }
+
+    /// Full English name of the day.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Sunday => "Sunday",
+            Self::Monday => "Monday",
+            Self::Tuesday => "Tuesday",
+            Self::Wednesday => "Wednesday",
+            Self::Thursday => "Thursday",
+            Self::Friday => "Friday",
+            Self::Saturday => "Saturday",
+        }
+    }
 }
 
+impl core::fmt::Display for Weekday {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.pad(self.as_str())
+    }
+}
+
+#[cfg(feature = "defmt")]
 impl defmt::Format for Weekday {
     fn format(&self, fmt: defmt::Formatter) {
-        defmt::write!(
-            fmt,
-            "{}",
-            match self {
-                Self::Sunday => "Sunday",
-                Self::Monday => "Monday",
-                Self::Tuesday => "Tuesday",
-                Self::Wednesday => "Wednesday",
-                Self::Thursday => "Thursday",
-                Self::Friday => "Friday",
-                Self::Saturday => "Saturday",
-            }
-        );
+        defmt::write!(fmt, "{}", self.as_str());
     }
 }
 
@@ -253,14 +260,10 @@ pub enum Month {
     December = 12,
 }
 
-#[allow(dead_code)]
-#[allow(clippy::match_same_arms)]
-impl Month {
-    /// Get variant from a provided value.
-    #[must_use]
-    pub fn from(val: u8) -> Self {
+impl From<u8> for Month {
+    /// Converts 1..=12 to the matching month; any other value falls back to January.
+    fn from(val: u8) -> Self {
         match val {
-            1 => Self::January,
             2 => Self::February,
             3 => Self::March,
             4 => Self::April,
@@ -272,31 +275,62 @@ impl Month {
             10 => Self::October,
             11 => Self::November,
             12 => Self::December,
-            _ => Self::January,
+            _ => Self::January, // 1 and anything out of range
         }
     }
 }
 
+impl Month {
+    /// Full English name of the month.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::January => "January",
+            Self::February => "February",
+            Self::March => "March",
+            Self::April => "April",
+            Self::May => "May",
+            Self::June => "June",
+            Self::July => "July",
+            Self::August => "August",
+            Self::September => "September",
+            Self::October => "October",
+            Self::November => "November",
+            Self::December => "December",
+        }
+    }
+
+    /// Three-letter abbreviation.
+    #[must_use]
+    pub const fn short(&self) -> &'static str {
+        match self {
+            Self::January => "Jan",
+            Self::February => "Feb",
+            Self::March => "Mar",
+            Self::April => "Apr",
+            Self::May => "May",
+            Self::June => "Jun",
+            Self::July => "Jul",
+            Self::August => "Aug",
+            Self::September => "Sep",
+            Self::October => "Oct",
+            Self::November => "Nov",
+            Self::December => "Dec",
+        }
+    }
+}
+
+impl core::fmt::Display for Month {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        // `pad` honours width/alignment, e.g. `{:>10}`.
+        f.pad(self.as_str())
+    }
+}
+
+#[cfg(feature = "defmt")]
 impl defmt::Format for Month {
     fn format(&self, fmt: defmt::Formatter) {
-        defmt::write!(
-            fmt,
-            "{}",
-            match self {
-                Self::January => "January",
-                Self::February => "February",
-                Self::March => "March",
-                Self::April => "April",
-                Self::May => "May",
-                Self::June => "June",
-                Self::July => "July",
-                Self::August => "August",
-                Self::September => "September",
-                Self::October => "October",
-                Self::November => "November",
-                Self::December => "December",
-            }
-        );
+        defmt::write!(fmt, "{}", self.as_str());
     }
 }
 
@@ -408,28 +442,6 @@ impl DateTimeBuilder {
 
         data
     }
-}
-
-fn left_pad<'a>(buf: &'a mut ByteMutWriter<'_>, value: u8) -> &'a str {
-    buf.clear();
-    write!(buf, "{}{}", common_padding(value), value).unwrap();
-
-    buf.as_str()
-}
-
-fn pad_year<'a>(buf: &'a mut ByteMutWriter<'_>, value: u8, century: Year) -> &'a str {
-    buf.clear();
-
-    match century {
-        Year::TwentiethCentury(_) => write!(buf, "19{}{}", common_padding(value), value).unwrap(),
-        Year::TwentyFirstCentury(_) => write!(buf, "20{}{}", common_padding(value), value).unwrap(),
-    }
-
-    buf.as_str()
-}
-
-fn common_padding<'a>(value: u8) -> &'a str {
-    if value < 10 { "0" } else { "" }
 }
 
 #[allow(dead_code)]

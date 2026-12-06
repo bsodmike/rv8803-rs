@@ -15,4 +15,15 @@ mod internal;
 mod log;
 mod models;
 
+#[cfg(feature = "defmt")]
+#[doc(hidden)]
+pub use defmt as __defmt;
+
+#[cfg(feature = "rtt-target")]
+#[doc(hidden)]
+pub use rtt_target as __rtt_target;
+
+#[macro_use]
+mod macros;
+
 pub mod public;
