@@ -1,6 +1,7 @@
 use crate::error::DriverError;
 use crate::models::ClockData;
 use crate::rtc::{address::SlaveAddress, registers as ClockRegisters};
+
 use core::marker::PhantomData;
 use embedded_hal::i2c::{I2c, SevenBitAddress};
 

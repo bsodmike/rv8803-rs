@@ -1,5 +1,6 @@
 /// Error type
 #[derive(Debug)]
+#[allow(dead_code)]
 pub struct Error(dyn core::error::Error + Send + Sync);
 
 impl core::fmt::Display for Error {
