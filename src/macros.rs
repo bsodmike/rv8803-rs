@@ -1,6 +1,5 @@
 // Both backends
 #[cfg(all(feature = "defmt", feature = "rtt-target"))]
-#[macro_export]
 macro_rules! log_info {
     ($($arg:tt)*) => {{
         $crate::__defmt::info!($($arg)*);
@@ -10,7 +9,6 @@ macro_rules! log_info {
 
 // defmt only
 #[cfg(all(feature = "defmt", not(feature = "rtt-target")))]
-#[macro_export]
 macro_rules! log_info {
     ($($arg:tt)*) => {{
         $crate::__defmt::info!($($arg)*);
@@ -19,7 +17,6 @@ macro_rules! log_info {
 
 // rtt-target only
 #[cfg(all(feature = "rtt-target", not(feature = "defmt")))]
-#[macro_export]
 macro_rules! log_info {
     ($($arg:tt)*) => {{
         $crate::__rtt_target::rprintln!("[INFO] {}", ::core::format_args!($($arg)*));
@@ -28,7 +25,6 @@ macro_rules! log_info {
 
 // Neither
 #[cfg(not(any(feature = "defmt", feature = "rtt-target")))]
-#[macro_export]
 macro_rules! log_info {
     ($($arg:tt)*) => {{}};
 }

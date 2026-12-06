@@ -1,4 +1,3 @@
-//! RTC clock driver for the `rv8803` chip over I2C.
 #![no_std]
 #![forbid(unsafe_code)]
 // #![deny(missing_docs, dead_code, clippy::unwrap_used)]
@@ -28,4 +27,9 @@ pub use rtt_target as __rtt_target;
 #[macro_use]
 mod macros;
 
-pub mod public;
+/// Public API for the `rv8803` chip over I2C.
+mod chip;
+
+pub mod prelude {
+    pub use super::chip::{Chip, ChipConfig, DeviceError, I2cInterface};
+}

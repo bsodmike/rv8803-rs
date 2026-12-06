@@ -1,5 +1,5 @@
 use embedded_hal::i2c::I2c;
-use rv8803::public::chip::{Chip, ChipConfig, I2cInterface};
+use rv8803::prelude::{Chip, ChipConfig, I2cInterface};
 
 fn run<B: I2c>(bus: B)
 where
