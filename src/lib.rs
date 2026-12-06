@@ -6,15 +6,15 @@
 
 extern crate alloc;
 
-pub use crate::internal::Driver;
-pub use crate::models::ClockData;
-
 mod error;
 #[allow(dead_code)]
 mod formatter;
 mod internal;
 mod log;
 mod models;
+
+use internal::Driver;
+use models::ClockData;
 
 #[cfg(feature = "defmt")]
 #[doc(hidden)]
@@ -29,7 +29,7 @@ mod macros;
 
 /// Public API for the `rv8803` chip over I2C.
 mod chip;
+pub use crate::chip::{Chip, ChipConfig, DeviceError, I2cInterface};
 
-pub mod prelude {
-    pub use super::chip::{Chip, ChipConfig, DeviceError, I2cInterface};
-}
+/// Re-exports
+pub mod prelude {}
