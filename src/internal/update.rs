@@ -1,53 +1,43 @@
+use super::registers::ClockRegisters;
+use crate::internal::RegisterAccess;
 use crate::{ClockData, error::DriverError, internal::registers::Register};
 use core::fmt::Debug;
 use embedded_hal::i2c::{I2c, SevenBitAddress};
 
-use super::registers::ClockRegisters;
-
-pub trait Updatable: Debug + Copy + Clone {
+pub(crate) trait Updatable {
     /// Set the date and time.
     ///
     /// # Errors
     ///
-    /// Returns a [`DriverError`]
-    fn set_datetime<I2C>(
-        &mut self,
-        i2c: &mut I2C,
-        addr: u8,
-        cr: &mut ClockRegisters,
-        data: &ClockData,
-    ) -> Result<(), DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>;
+    /// Returns an error if a register read or write fails.
+    fn set_datetime<R: RegisterAccess>(&self, access: &mut R) -> Result<(), R::Error>;
 }
 
 impl Updatable for ClockData {
-    fn set_datetime<I2C>(
-        &mut self,
-        i2c: &mut I2C,
-        _addr: u8,
-        cu: &mut ClockRegisters,
-        data: &ClockData,
-    ) -> Result<(), DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-    {
+    fn set_datetime<R: RegisterAccess>(&self, access: &mut R) -> Result<(), R::Error> {
         use crate::models::misc::dec_to_bcd;
 
+        let mut cr = ClockRegisters;
+
         // Stored as BCD values.
-        cu.write_register(i2c, Register::Hours, dec_to_bcd(data.hours()))?;
-        cu.write_register(i2c, Register::Minutes, dec_to_bcd(data.minutes()))?;
-        cu.write_register(i2c, Register::Seconds, dec_to_bcd(data.seconds()))?;
-        cu.write_register(i2c, Register::Date, dec_to_bcd(data.date()))?;
-        cu.write_register(i2c, Register::Month, dec_to_bcd(data.month()))?;
-        cu.write_register(i2c, Register::Year, dec_to_bcd(data.year()))?;
+        cr.write_register(access, Register::Hours, dec_to_bcd(self.hours()))?;
 
-        // Single bit value only
-        cu.write_register(i2c, Register::Weekday, data.weekday())?;
+        cr.write_register(access, Register::Minutes, dec_to_bcd(self.minutes()))?;
 
-        // Set RESET bit to 0 in Control register to prevent seconds getting stuck.
-        cu.write_bit(
-            i2c,
+        cr.write_register(access, Register::Seconds, dec_to_bcd(self.seconds()))?;
+
+        cr.write_register(access, Register::Date, dec_to_bcd(self.date()))?;
+
+        cr.write_register(access, Register::Month, dec_to_bcd(self.month()))?;
+
+        cr.write_register(access, Register::Year, dec_to_bcd(self.year()))?;
+
+        // Weekday is stored as a single-bit value.
+        cr.write_register(access, Register::Weekday, self.weekday())?;
+
+        // Clear RESET bit in the Control register.
+        cr.write_bit(
+            access,
             Register::Control.address(),
             Register::ControlReset.address(),
             false,

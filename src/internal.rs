@@ -2,7 +2,7 @@ use crate::error::DriverError;
 use crate::internal::{address::SlaveAddress, registers as ClockRegisters};
 use crate::models::ClockData;
 
-use core::marker::PhantomData;
+use crate::internal::registers::Register;
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress};
 
 pub mod address;
@@ -83,49 +83,12 @@ impl<I2C> Driver<I2C, SevenBitAddress>
 where
     I2C: I2c<SevenBitAddress>,
 {
-    /// Fetch the latest reading from the internal module.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`DriverError`]
-    pub fn now(
-        &mut self,
-        mut rtc_chip: impl crate::internal::now::Readable,
-    ) -> Result<ClockData, DriverError<I2C::Error>> {
-        let mut data = crate::models::ClockData::new();
-
-        rtc_chip.now(&mut self.i2c, self.addr, &mut data)?;
-
-        Ok(data)
-    }
-
     /// Uses the chip's default address.
     pub(crate) fn with_default_address(i2c: I2C) -> Self {
         Driver {
             addr: SlaveAddress::Default.into(), // must produce a u8
             i2c,
         }
-    }
-
-    /// Update the internal module.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`DriverError`]
-    pub fn update(
-        &mut self,
-        mut rtc_chip: impl crate::internal::update::Updatable,
-        data: &Option<ClockData>,
-    ) -> Result<impl crate::internal::update::Updatable, DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-    {
-        let mut cu = ClockRegisters::new(self.addr);
-
-        if let Some(d) = data {
-            rtc_chip.set_datetime(&mut self.i2c, self.addr, &mut cu, d)?;
-        }
-        Ok(rtc_chip)
     }
 }
 
@@ -136,5 +99,36 @@ where
 {
     pub(crate) fn address(&self) -> M {
         self.addr
+    }
+}
+
+// RegisterAccess
+
+pub(crate) trait RegisterAccess {
+    type Error;
+
+    fn read_register(&mut self, reg: u8) -> Result<u8, Self::Error>;
+
+    fn write_register(&mut self, reg: u8, value: u8) -> Result<(), Self::Error>;
+}
+
+impl<I2C, M> RegisterAccess for Driver<I2C, M>
+where
+    M: AddressMode + Copy,
+    I2C: I2c<M>,
+    I2C::Error: Into<DriverError<I2C::Error>>,
+{
+    type Error = DriverError<I2C::Error>;
+
+    fn read_register(&mut self, reg: u8) -> Result<u8, Self::Error> {
+        let mut data = [0u8];
+
+        self.read_reg(reg, &mut data)?;
+
+        Ok(data[0])
+    }
+
+    fn write_register(&mut self, reg: u8, value: u8) -> Result<(), Self::Error> {
+        self.write_reg(reg, value)
     }
 }

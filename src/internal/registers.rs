@@ -1,4 +1,5 @@
 use crate::error::DriverError;
+use crate::internal::RegisterAccess;
 use core::fmt::Debug;
 use embedded_hal::i2c::{I2c, SevenBitAddress};
 
@@ -51,99 +52,61 @@ impl Register {
 
 #[derive(Debug, Copy, Clone, Default)]
 #[allow(clippy::module_name_repetitions)]
-pub struct ClockRegisters {
-    device_address: u8,
-}
+pub struct ClockRegisters;
 
-pub fn new(address: u8) -> ClockRegisters {
-    ClockRegisters {
-        device_address: address,
-    }
+pub fn new() -> ClockRegisters {
+    ClockRegisters
 }
 
 impl ClockRegisters {
     /// Write a single bit to the specified register
-    pub fn write_bit<I2C>(
+    pub fn write_bit<R: RegisterAccess>(
         &mut self,
-        i2c: &mut I2C,
+        access: &mut R,
         reg_addr: u8,
         bit_addr: u8,
         bit_to_write: bool,
-    ) -> Result<bool, DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
-    {
-        let mut value = 0;
-
-        if let Ok(reg_value) = self.read_register_by_addr(i2c, reg_addr) {
-            value = reg_value;
-        }
+    ) -> Result<bool, R::Error> {
+        let mut value = self.read_register_by_addr(access, reg_addr)?;
 
         value &= !(1 << bit_addr);
         value |= u8::from(bit_to_write) << bit_addr;
 
-        self.write_register_by_addr(i2c, reg_addr, value)?;
+        self.write_register_by_addr(access, reg_addr, value)?;
 
         Ok(true)
     }
 
-    pub fn read_register<I2C>(
+    pub fn read_register<R: RegisterAccess>(
         &mut self,
-        i2c: &mut I2C,
+        access: &mut R,
         register: Register,
-    ) -> Result<u8, DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
-    {
-        let mut data = [0];
-        i2c.write_read(self.device_address, &[register.address()], &mut data)?;
-        // debug!("data: {:b}", data);
-
-        Ok(u8::from_le_bytes(data))
+    ) -> Result<u8, R::Error> {
+        access.read_register(register.address())
     }
 
-    pub fn write_register<I2C>(
+    pub fn write_register<R: RegisterAccess>(
         &mut self,
-        i2c: &mut I2C,
+        access: &mut R,
         register: Register,
         byte: u8,
-    ) -> Result<(), DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
-    {
-        i2c.write(self.device_address, &[register.address(), byte])?;
-        Ok(())
+    ) -> Result<(), R::Error> {
+        access.write_register(register.address(), byte)
     }
 
-    pub fn write_register_by_addr<I2C>(
+    pub fn read_register_by_addr<R: RegisterAccess>(
         &mut self,
-        i2c: &mut I2C,
-        reg_addr: u8,
+        access: &mut R,
+        address: u8,
+    ) -> Result<u8, R::Error> {
+        access.read_register(address)
+    }
+    pub fn write_register_by_addr<R: RegisterAccess>(
+        &mut self,
+        access: &mut R,
+        address: u8,
         byte: u8,
-    ) -> Result<(), DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
-    {
-        i2c.write(self.device_address, &[reg_addr, byte])?;
-
-        Ok(())
-    }
-
-    pub fn read_register_by_addr<I2C>(
-        &mut self,
-        i2c: &mut I2C,
-        reg_addr: u8,
-    ) -> Result<u8, DriverError<I2C::Error>>
-    where
-        I2C: I2c<SevenBitAddress>,
-        I2C::Error: Into<DriverError<I2C::Error>>,
-    {
-        let mut data = [0];
-        i2c.write_read(self.device_address, &[reg_addr], &mut data)?;
-        Ok(u8::from_le_bytes(data))
+    ) -> Result<(), R::Error> {
+        access.write_register(address, byte)
     }
 }

@@ -1,17 +1,22 @@
-use crate::Driver;
 use crate::error::DriverError;
+use crate::internal::now::Readable;
+use crate::internal::update::Updatable;
+use crate::{ClockData, Driver};
+
+use alloc::string::String;
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress, TenBitAddress};
 
 /// Public error type; carries the bus error instead of being an empty enum.
 #[derive(Debug)]
-pub enum PublicError<E> {
+pub enum DeviceError<E> {
     Bus(E),
+    ClockRead(String),
 }
 
-impl<E> From<DriverError<E>> for PublicError<E> {
+impl<E> From<DriverError<E>> for DeviceError<E> {
     fn from(e: DriverError<E>) -> Self {
         match e {
-            DriverError::I2c(e) => PublicError::Bus(e),
+            DriverError::I2c(e) => DeviceError::Bus(e),
         }
     }
 }
@@ -89,8 +94,40 @@ where
         &self.config
     }
 
+    /// Fetch the latest reading from the internal module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceError`]
+    pub fn rtc_now(&mut self) -> Result<ClockData, DeviceError<B::Error>>
+    where
+        I: ChipInterface<Mode = SevenBitAddress>,
+        B: I2c<SevenBitAddress>,
+    {
+        let mut data = ClockData::default();
+
+        data.now(&mut self.driver)?;
+
+        Ok(data)
+    }
+
+    /// Update the internal module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeviceError`]
+    pub fn rtc_set_datetime(&mut self, data: &ClockData) -> Result<(), DeviceError<B::Error>>
+    where
+        I: ChipInterface<Mode = SevenBitAddress>,
+        B: I2c<SevenBitAddress>,
+    {
+        data.set_datetime(&mut self.driver)?;
+
+        Ok(())
+    }
+
     /// PLACEHOLDER register: replace with a real one from the datasheet.
-    pub fn chip_id(&mut self) -> Result<u8, PublicError<B::Error>> {
+    pub fn chip_id(&mut self) -> Result<u8, DeviceError<B::Error>> {
         let mut b = [0u8];
         self.driver.read_reg(0x0F, &mut b)?; // DriverError -> PublicError via From
         Ok(b[0])
