@@ -95,7 +95,7 @@ where
     /// # Errors
     ///
     /// Returns a [`DeviceError`]
-    pub fn rtc_now(&mut self) -> Result<ClockData, DeviceError<B::Error>>
+    pub fn read_now(&mut self) -> Result<ClockData, DeviceError<B::Error>>
     where
         I: I2cAddressing<Mode = SevenBitAddress>,
         B: I2c<SevenBitAddress>,
@@ -112,7 +112,7 @@ where
     /// # Errors
     ///
     /// Returns a [`DeviceError`]
-    pub fn rtc_set_datetime(&mut self, data: &ClockData) -> Result<(), DeviceError<B::Error>>
+    pub fn set_datetime(&mut self, data: &ClockData) -> Result<(), DeviceError<B::Error>>
     where
         I: I2cAddressing<Mode = SevenBitAddress>,
         B: I2c<SevenBitAddress>,
