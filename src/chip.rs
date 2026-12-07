@@ -125,7 +125,8 @@ where
     /// PLACEHOLDER register: replace with a real one from the datasheet.
     pub fn chip_id(&mut self) -> Result<u8, DeviceError<B::Error>> {
         let mut b = [0u8];
-        self.driver.read_reg(0x0F, &mut b)?; // DriverError -> PublicError via From
+        self.driver.read_reg(0x0F, &mut b)?;
+
         Ok(b[0])
     }
 
@@ -135,9 +136,9 @@ where
     }
 }
 
-// ---- Convenience constructors (callers rarely name I2cInterface) ----
+// Convenience constructors (callers rarely name I2cInterface)
 
-/// 7-bit, default address.
+/// Create new [`Device`] with a default 7-bit address `0x32`.
 impl<B: I2c> Device<B, I2cInterface<SevenBitAddress>> {
     pub fn new_i2c(bus: B, config: Config) -> Self {
         let driver = Driver::with_default_address(bus);
