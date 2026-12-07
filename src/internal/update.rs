@@ -1,6 +1,6 @@
 use super::registers::ClockRegisters;
 use crate::internal::RegisterAccess;
-use crate::models::ClockData;
+use crate::models::DeviceClockData;
 use crate::{error::DriverError, internal::registers::Register};
 
 pub(crate) trait Updatable {
@@ -12,7 +12,7 @@ pub(crate) trait Updatable {
     fn set_datetime<R: RegisterAccess>(&self, access: &mut R) -> Result<(), R::Error>;
 }
 
-impl Updatable for ClockData {
+impl Updatable for DeviceClockData {
     fn set_datetime<R: RegisterAccess>(&self, access: &mut R) -> Result<(), R::Error> {
         use crate::models::misc::dec_to_bcd;
 

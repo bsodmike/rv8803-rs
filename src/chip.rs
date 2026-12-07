@@ -1,7 +1,7 @@
 use crate::error::DriverError;
 use crate::internal::now::Readable;
 use crate::internal::update::Updatable;
-use crate::{ClockData, Driver};
+use crate::{DeviceClockData, Driver};
 
 use alloc::string::String;
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress, TenBitAddress};
@@ -95,12 +95,12 @@ where
     /// # Errors
     ///
     /// Returns a [`DeviceError`]
-    pub fn read_now(&mut self) -> Result<ClockData, DeviceError<B::Error>>
+    pub fn read_now(&mut self) -> Result<DeviceClockData, DeviceError<B::Error>>
     where
         I: I2cAddressing<Mode = SevenBitAddress>,
         B: I2c<SevenBitAddress>,
     {
-        let mut data = ClockData::default();
+        let mut data = DeviceClockData::default();
 
         data.now(&mut self.driver)?;
 
@@ -112,7 +112,7 @@ where
     /// # Errors
     ///
     /// Returns a [`DeviceError`]
-    pub fn set_datetime(&mut self, data: &ClockData) -> Result<(), DeviceError<B::Error>>
+    pub fn set_datetime(&mut self, data: &DeviceClockData) -> Result<(), DeviceError<B::Error>>
     where
         I: I2cAddressing<Mode = SevenBitAddress>,
         B: I2c<SevenBitAddress>,

@@ -3,7 +3,7 @@ use core::fmt::{Debug, Write};
 
 /// Holds the clock data.
 #[derive(Debug, Copy, Clone, Default)]
-pub struct ClockData {
+pub struct DeviceClockData {
     /// Hundredths.
     pub hundredths: u8,
     /// Seconds.
@@ -22,12 +22,33 @@ pub struct ClockData {
     pub year: u8,
 }
 
-impl ClockData {
-    /// Creates a [`ClockData`].
+impl DeviceClockData {
+    /// Creates a [`DeviceClockData`].
     #[must_use]
-    pub fn new() -> ClockData {
-        ClockData {
+    pub fn new() -> DeviceClockData {
+        DeviceClockData {
             ..Default::default()
+        }
+    }
+
+    pub fn from_datetime(
+        hours: u8,
+        minutes: u8,
+        seconds: u8,
+        date: u8,
+        month: u8,
+        year: u8,
+        weekday: u8,
+    ) -> Self {
+        Self {
+            hundredths: 0,
+            seconds,
+            minutes,
+            hours,
+            weekday,
+            date,
+            month,
+            year,
         }
     }
 
@@ -78,24 +99,6 @@ impl ClockData {
     pub fn year(&self) -> u8 {
         self.year
     }
-
-    /// Set the date and time.  Hundredths is set to 0.
-    pub fn set(&mut self, value: &ClockData) {
-        *self = *value;
-    }
-
-    fn _set(&mut self, value: (u8, u8, u8, Weekday, u8, Month, CurrentYear)) {
-        let (hours, minutes, seconds, weekday, day, month, year) = value;
-
-        self.hundredths = 0;
-        self.hours = hours;
-        self.minutes = minutes;
-        self.seconds = seconds;
-        self.weekday = weekday as u8;
-        self.date = day;
-        self.month = month as u8;
-        self.year = year.0;
-    }
 }
 
 /// Creates a tuple to hold the current year.
@@ -114,6 +117,16 @@ impl CurrentYear {
         } else {
             Self((value - 2000) as u8)
         }
+    }
+
+    pub const fn value(&self) -> u8 {
+        self.0
+    }
+}
+
+impl From<u8> for CurrentYear {
+    fn from(value: u8) -> Self {
+        Self(value)
     }
 }
 
@@ -230,6 +243,7 @@ impl defmt::Format for Weekday {
 }
 
 /// Enumerated type values for the month register.
+#[repr(u8)]
 #[allow(dead_code)]
 #[derive(Debug, Default)]
 pub enum Month {
@@ -428,17 +442,16 @@ impl DateTimeBuilder {
 
     /// Build the time.
     #[must_use]
-    pub fn build(self) -> ClockData {
-        let mut data = ClockData::new();
-        data._set((
-            self.hours,
-            self.minutes,
-            self.seconds,
-            self.weekday,
-            self.date,
-            self.month,
-            self.year,
-        ));
+    pub fn build(self) -> DeviceClockData {
+        let data = DeviceClockData {
+            hours: self.hours,
+            minutes: self.minutes,
+            seconds: self.seconds,
+            date: self.date,
+            month: self.month as u8,
+            year: self.year.value(),
+            ..Default::default()
+        };
 
         data
     }

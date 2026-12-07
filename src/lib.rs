@@ -14,7 +14,6 @@ mod log;
 mod models;
 
 use internal::Driver;
-use models::ClockData;
 
 #[cfg(feature = "defmt")]
 #[doc(hidden)]
@@ -33,6 +32,7 @@ pub use crate::{
     chip::{Config, Device, DeviceError, I2cAddressing, I2cInterface},
     log::ReadingFormatter,
 };
+pub use models::DeviceClockData;
 
 /// Re-exports
 pub mod prelude {}

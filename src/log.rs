@@ -1,6 +1,6 @@
 use crate::formatter::ByteMutWriter;
 use crate::models::{Month, Weekday};
-use crate::{ClockData, models::Year};
+use crate::{DeviceClockData, models::Year};
 
 mod padding;
 use padding::*;
@@ -19,14 +19,14 @@ pub struct Parts<'a> {
 /// Formatter for readings taken from the RTC clock.
 #[derive(Copy, Clone, Default)]
 pub struct ReadingFormatter {
-    data: ClockData,
+    data: DeviceClockData,
     /// Current century
     century: Year,
 }
 
 impl ReadingFormatter {
     /// Creates a [`ReadingFormatter`]
-    pub fn new(data: ClockData) -> Self {
+    pub fn new(data: DeviceClockData) -> Self {
         Self {
             data,
             century: Year::default(),
@@ -39,7 +39,7 @@ impl ReadingFormatter {
     }
 
     /// Get the clock data.
-    pub fn data(&self) -> ClockData {
+    pub fn data(&self) -> DeviceClockData {
         self.data
     }
 

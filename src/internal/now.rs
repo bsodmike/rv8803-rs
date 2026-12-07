@@ -2,7 +2,7 @@ use crate::error::DriverError;
 use crate::internal::ClockRegisters::ClockRegisters;
 use crate::internal::RegisterAccess;
 use crate::internal::registers::Register;
-use crate::models::ClockData;
+use crate::models::DeviceClockData;
 use crate::models::misc::bcd_to_dec;
 use core::fmt::Debug;
 use embedded_hal::i2c::{I2c, SevenBitAddress};
@@ -17,7 +17,7 @@ pub trait Readable: Debug + Copy + Clone {
     fn now<R: RegisterAccess>(&mut self, access: &mut R) -> Result<(), R::Error>;
 }
 
-impl Readable for ClockData {
+impl Readable for DeviceClockData {
     fn now<R: RegisterAccess>(&mut self, access: &mut R) -> Result<(), R::Error> {
         let mut cregs = ClockRegisters;
 
