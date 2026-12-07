@@ -57,22 +57,22 @@ impl<M: AddressMode + Copy> I2cAddressing for I2cInterface<M> {
 /// `non_exhaustive`: construct via `Default` so fields can be added later.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
-pub struct ChipConfig {
+pub struct Config {
     pub oversampling: u8,
 }
 
-pub struct Chip<B, I: I2cAddressing> {
+pub struct Device<B, I: I2cAddressing> {
     iface: I,
-    config: ChipConfig,
+    config: Config,
     driver: Driver<B, I::Mode>,
 }
 
-impl<B, I> Chip<B, I>
+impl<B, I> Device<B, I>
 where
     I: I2cAddressing,
     B: I2c<I::Mode>,
 {
-    pub fn new(bus: B, iface: I, config: ChipConfig) -> Self {
+    pub fn new(bus: B, iface: I, config: Config) -> Self {
         let driver = Driver::new(bus, iface.address());
         Self {
             iface,
@@ -81,7 +81,7 @@ where
         }
     }
 
-    pub fn config(&self) -> &ChipConfig {
+    pub fn config(&self) -> &Config {
         &self.config
     }
 
@@ -137,8 +137,8 @@ where
 // ---- Convenience constructors (callers rarely name I2cInterface) ----
 
 /// 7-bit, default address.
-impl<B: I2c> Chip<B, I2cInterface<SevenBitAddress>> {
-    pub fn new_i2c(bus: B, config: ChipConfig) -> Self {
+impl<B: I2c> Device<B, I2cInterface<SevenBitAddress>> {
+    pub fn new_i2c(bus: B, config: Config) -> Self {
         let driver = Driver::with_default_address(bus);
         let iface = I2cInterface::new(driver.address());
         Self {
@@ -150,19 +150,19 @@ impl<B: I2c> Chip<B, I2cInterface<SevenBitAddress>> {
 }
 
 /// Any address mode, explicit address (7-bit `u8` or 10-bit `u16`).
-impl<B, M> Chip<B, I2cInterface<M>>
+impl<B, M> Device<B, I2cInterface<M>>
 where
     M: AddressMode + Copy,
     B: I2c<M>,
 {
-    pub fn new_i2c_with_address(bus: B, address: M, config: ChipConfig) -> Self {
+    pub fn new_i2c_with_address(bus: B, address: M, config: Config) -> Self {
         Self::new(bus, I2cInterface::new(address), config)
     }
 }
 
 /// 10-bit shortcut; requires a bus implementing `I2c<TenBitAddress>`.
-impl<B: I2c<TenBitAddress>> Chip<B, I2cInterface<TenBitAddress>> {
-    pub fn new_i2c_10bit(bus: B, address: TenBitAddress, config: ChipConfig) -> Self {
+impl<B: I2c<TenBitAddress>> Device<B, I2cInterface<TenBitAddress>> {
+    pub fn new_i2c_10bit(bus: B, address: TenBitAddress, config: Config) -> Self {
         Self::new(bus, I2cInterface::new(address), config)
     }
 }
@@ -180,7 +180,7 @@ mod tests {
         let expectations = [Transaction::write_read(0x32, vec![0x0F], vec![0x60])];
         let bus = Mock::new(&expectations);
 
-        let mut chip = Chip::new_i2c(bus, ChipConfig::default());
+        let mut chip = Device::new_i2c(bus, Config::default());
         assert_eq!(chip.chip_id().unwrap(), 0x60);
 
         let mut bus = chip.driver.release();

@@ -1,19 +1,19 @@
 use embedded_hal::i2c::I2c;
-use rv8803::{Chip, ChipConfig, I2cInterface};
+use rv8803::{Config, Device, I2cInterface};
 
 fn run<B: I2c>(bus: B)
 where
     B::Error: std::fmt::Debug,
 {
     // Convenience path: default address comes from the driver.
-    let mut chip = Chip::new_i2c(bus, ChipConfig::default());
+    let mut chip = Device::new_i2c(bus, Config::default());
     // PLACEHOLDER register, see `chip_id`.
     println!("chip id: {:#04x}", chip.chip_id().unwrap());
 
     // Explicit path: you name the interface (and address) yourself.
     let (bus, _iface) = chip.release();
     let iface = I2cInterface::new(0x32u8); // RV-8803 7-bit address
-    let mut chip = Chip::new(bus, iface, ChipConfig::default());
+    let mut chip = Device::new(bus, iface, Config::default());
     println!("chip id (explicit): {:#04x}", chip.chip_id().unwrap());
 }
 
