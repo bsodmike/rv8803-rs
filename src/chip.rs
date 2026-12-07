@@ -22,13 +22,13 @@ impl<E> From<DriverError<E>> for DeviceError<E> {
 }
 
 /// Describes how the chip is addressed. It does not own the bus.
-pub trait ChipInterface {
+pub trait I2cAddressing {
     type Mode: AddressMode + Copy;
 
     fn address(&self) -> Self::Mode;
 }
 
-/// I2C descriptor: just the address, 7-bit by default, 10-bit via `M = u16`.
+/// I2C descriptor: just the address, 7-bit by default, 10-bit via [`TenBitAddress`].
 #[derive(Debug, Clone, Copy)]
 pub struct I2cInterface<M: AddressMode + Copy = SevenBitAddress> {
     address: M,
@@ -47,7 +47,7 @@ impl Default for I2cInterface<SevenBitAddress> {
     }
 }
 
-impl<M: AddressMode + Copy> ChipInterface for I2cInterface<M> {
+impl<M: AddressMode + Copy> I2cAddressing for I2cInterface<M> {
     type Mode = M;
     fn address(&self) -> M {
         self.address
@@ -61,7 +61,7 @@ pub struct ChipConfig {
     pub oversampling: u8,
 }
 
-pub struct Chip<B, I: ChipInterface> {
+pub struct Chip<B, I: I2cAddressing> {
     iface: I,
     config: ChipConfig,
     driver: Driver<B, I::Mode>,
@@ -69,7 +69,7 @@ pub struct Chip<B, I: ChipInterface> {
 
 impl<B, I> Chip<B, I>
 where
-    I: ChipInterface,
+    I: I2cAddressing,
     B: I2c<I::Mode>,
 {
     pub fn new(bus: B, iface: I, config: ChipConfig) -> Self {
@@ -85,6 +85,10 @@ where
         &self.config
     }
 
+    pub fn address(&self) -> I::Mode {
+        self.iface.address()
+    }
+
     /// Fetch the latest reading from the internal module.
     ///
     /// # Errors
@@ -92,7 +96,7 @@ where
     /// Returns a [`DeviceError`]
     pub fn rtc_now(&mut self) -> Result<ClockData, DeviceError<B::Error>>
     where
-        I: ChipInterface<Mode = SevenBitAddress>,
+        I: I2cAddressing<Mode = SevenBitAddress>,
         B: I2c<SevenBitAddress>,
     {
         let mut data = ClockData::default();
@@ -109,7 +113,7 @@ where
     /// Returns a [`DeviceError`]
     pub fn rtc_set_datetime(&mut self, data: &ClockData) -> Result<(), DeviceError<B::Error>>
     where
-        I: ChipInterface<Mode = SevenBitAddress>,
+        I: I2cAddressing<Mode = SevenBitAddress>,
         B: I2c<SevenBitAddress>,
     {
         data.set_datetime(&mut self.driver)?;

@@ -29,7 +29,10 @@ mod macros;
 
 /// Public API for the `rv8803` chip over I2C.
 mod chip;
-pub use crate::chip::{Chip, ChipConfig, DeviceError, I2cInterface};
+pub use crate::{
+    chip::{Chip, ChipConfig, DeviceError, I2cAddressing, I2cInterface},
+    log::ChipReadingFormatter,
+};
 
 /// Re-exports
 pub mod prelude {}

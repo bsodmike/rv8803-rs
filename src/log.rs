@@ -18,14 +18,14 @@ pub struct Parts<'a> {
 
 /// Loggable newtype for [`ClockData`]
 #[derive(Copy, Clone, Default)]
-pub struct LoggableClockData {
+pub struct ChipReadingFormatter {
     data: ClockData,
     /// Current century
     century: Year,
 }
 
-impl LoggableClockData {
-    /// Creates a [`LoggableClockData`]
+impl ChipReadingFormatter {
+    /// Creates a [`ChipReadingFormatter`]
     pub fn new(data: ClockData) -> Self {
         Self {
             data,

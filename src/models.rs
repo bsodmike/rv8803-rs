@@ -1,4 +1,4 @@
-use crate::{formatter::ByteMutWriter, log::LoggableClockData};
+use crate::{formatter::ByteMutWriter, log::ChipReadingFormatter};
 use core::fmt::{Debug, Write};
 
 /// Holds the clock data.
@@ -118,7 +118,7 @@ impl CurrentYear {
 }
 
 #[cfg(feature = "defmt")]
-impl defmt::Format for LoggableClockData {
+impl defmt::Format for ChipReadingFormatter {
     fn format(&self, fmt: defmt::Formatter) {
         self.with_parts(|p| {
             defmt::write!(
@@ -136,7 +136,7 @@ impl defmt::Format for LoggableClockData {
     }
 }
 
-impl core::fmt::Display for LoggableClockData {
+impl core::fmt::Display for ChipReadingFormatter {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         self.with_parts(|p| {
             write!(
@@ -149,7 +149,7 @@ impl core::fmt::Display for LoggableClockData {
 }
 
 // Optional: so `{:?}` works with rprintln!/log too.
-impl core::fmt::Debug for LoggableClockData {
+impl core::fmt::Debug for ChipReadingFormatter {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         core::fmt::Display::fmt(self, f)
     }
