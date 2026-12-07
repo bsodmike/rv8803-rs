@@ -16,7 +16,7 @@ pub struct Parts<'a> {
     pub month: Month,
 }
 
-/// Loggable newtype for [`ClockData`]
+/// Formatter for readings taken from the RTC clock.
 #[derive(Copy, Clone, Default)]
 pub struct ReadingFormatter {
     data: ClockData,

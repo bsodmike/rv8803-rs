@@ -6,7 +6,7 @@ use crate::{ClockData, Driver};
 use alloc::string::String;
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress, TenBitAddress};
 
-/// Public error type; carries the bus error instead of being an empty enum.
+/// Device error type which carries the bus error.
 #[derive(Debug)]
 pub enum DeviceError<E> {
     Bus(E),
@@ -54,13 +54,14 @@ impl<M: AddressMode + Copy> I2cAddressing for I2cInterface<M> {
     }
 }
 
+/// Device configuration
+///
 /// `non_exhaustive`: construct via `Default` so fields can be added later.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
-pub struct Config {
-    pub oversampling: u8,
-}
+pub struct Config;
 
+/// RTC clock chip
 pub struct Device<B, I: I2cAddressing> {
     iface: I,
     config: Config,
