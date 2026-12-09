@@ -1,11 +1,10 @@
-use crate::error::DriverError;
 use crate::internal::RegisterAccess;
+
 use core::fmt::Debug;
-use embedded_hal::i2c::{I2c, SevenBitAddress};
 
 /// Mapping of all the registers used to operate the RTC module
 #[derive(Clone, Copy)]
-#[allow(clippy::doc_markdown)]
+#[allow(dead_code, clippy::doc_markdown)]
 pub enum Register {
     /// RAM
     Ram = 0x07,
@@ -53,10 +52,6 @@ impl Register {
 #[derive(Debug, Copy, Clone, Default)]
 #[allow(clippy::module_name_repetitions)]
 pub struct ClockRegisters;
-
-pub fn new() -> ClockRegisters {
-    ClockRegisters
-}
 
 impl ClockRegisters {
     /// Write a single bit to the specified register

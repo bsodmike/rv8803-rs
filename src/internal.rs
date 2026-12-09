@@ -1,8 +1,6 @@
 use crate::error::DriverError;
 use crate::internal::{address::SlaveAddress, registers as ClockRegisters};
-use crate::models::DeviceClockData;
 
-use crate::internal::registers::Register;
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress};
 
 pub mod address;
@@ -12,16 +10,6 @@ pub mod registers;
 pub mod now;
 /// Used to update the internal clock.
 pub mod update;
-
-/// Trait to specify addressing mode.
-pub trait InternalAddressingMode {
-    /// The addressing mode.
-    type Mode;
-}
-
-impl InternalAddressingMode for SevenBitAddress {
-    type Mode = SevenBitAddress;
-}
 
 /// Driver for the `rv8803` internal chip.
 ///

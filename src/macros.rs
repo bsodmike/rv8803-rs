@@ -15,7 +15,22 @@ macro_rules! log_info {
     }};
 }
 
+#[cfg(all(feature = "defmt", not(feature = "rtt-target")))]
+macro_rules! log_warn {
+    ($($arg:tt)*) => {{
+        $crate::__defmt::warn!($($arg)*);
+    }};
+}
+
+#[cfg(all(feature = "defmt", not(feature = "rtt-target")))]
+macro_rules! log_error {
+    ($($arg:tt)*) => {{
+        $crate::__defmt::error!($($arg)*);
+    }};
+}
+
 // rtt-target only
+#[allow(unused_macros)]
 #[cfg(all(feature = "rtt-target", not(feature = "defmt")))]
 macro_rules! log_info {
     ($($arg:tt)*) => {{

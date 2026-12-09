@@ -1,5 +1,5 @@
-use crate::{formatter::ByteMutWriter, log::ReadingFormatter};
-use core::fmt::{Debug, Write};
+use crate::log::ReadingFormatter;
+use core::fmt::Debug;
 
 /// Holds the clock data.
 #[derive(Debug, Copy, Clone, Default)]

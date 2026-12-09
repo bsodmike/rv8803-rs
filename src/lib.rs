@@ -1,8 +1,11 @@
+//! no_std embedded-hal driver for the `rv8803` RTC clock chip.
+
 #![no_std]
 #![forbid(unsafe_code)]
-// #![deny(missing_docs, dead_code, clippy::unwrap_used)]
+// #![deny(dead_code, unused_imports, clippy::unwrap_used)]
 #![cfg_attr(docsrs, feature(doc_cfg), feature(doc_auto_cfg))]
-// #![deny(unused_imports)]
+// #![deny(missing_docs)]
+// #![deny(dead_code, unused_imports)]
 
 extern crate alloc;
 

@@ -11,7 +11,7 @@ categories = ["embedded", "hardware-support", "no-std"]
 edition = "2024"
 
 [features]
-default = ["rtt-target"]
+default = ["defmt"]
 defmt = ["dep:defmt"]
 rtt-target = ["dep:rtt-target"]
 

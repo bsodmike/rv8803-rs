@@ -1,11 +1,10 @@
-use crate::error::DriverError;
 use crate::internal::ClockRegisters::ClockRegisters;
 use crate::internal::RegisterAccess;
 use crate::internal::registers::Register;
 use crate::models::DeviceClockData;
 use crate::models::misc::bcd_to_dec;
+
 use core::fmt::Debug;
-use embedded_hal::i2c::{I2c, SevenBitAddress};
 
 /// Trait to read from I2C periph
 pub trait Readable: Debug + Copy + Clone {

@@ -1,7 +1,7 @@
 use super::registers::ClockRegisters;
 use crate::internal::RegisterAccess;
+use crate::internal::registers::Register;
 use crate::models::DeviceClockData;
-use crate::{error::DriverError, internal::registers::Register};
 
 pub(crate) trait Updatable {
     /// Set the date and time.
