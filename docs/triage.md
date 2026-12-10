@@ -26,7 +26,7 @@ A note on the register map: the addresses in `src/internal/registers.rs` (Hundre
 
 ## P0: CI is broken
 
-### 1. The CI `build` job fails under `-D warnings`. Partly fixed: the dead-code warnings are gone (types exported, see item 15); the three unused `log_*` macros still warn.
+### 1. The CI `build` job fails under `-D warnings`. Fixed: dead code exported (item 15) and the unused `log_*` macros allowed in `src/macros.rs`. Every feature combination now builds under `-D warnings`. The CI clippy job (`cargo clippy -- -D warnings`) still fails on two older lints: `needless_as_bytes` (`src/formatter.rs:51`) and `let_and_return` (`src/models.rs:464`).
 
 The default features produce 7 warnings. Every other feature combination also warns.
 

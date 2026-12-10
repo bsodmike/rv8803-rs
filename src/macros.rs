@@ -1,3 +1,7 @@
+#![allow(unused_macros)]
+
+// Logging hooks kept for future use; nothing calls them yet.
+
 // Both backends
 #[cfg(all(feature = "defmt", feature = "rtt-target"))]
 macro_rules! log_info {
@@ -30,7 +34,6 @@ macro_rules! log_error {
 }
 
 // rtt-target only
-#[allow(unused_macros)]
 #[cfg(all(feature = "rtt-target", not(feature = "defmt")))]
 macro_rules! log_info {
     ($($arg:tt)*) => {{
