@@ -24,8 +24,8 @@ embedded-hal = { package = "embedded-hal", version = "^1.0" }
 [dev-dependencies]
 embedded-hal-mock = { version = "0.11", features = ["eh1"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-linux-embedded-hal = "0.4"
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+linux-embedded-hal = { version = "0.5", default-features = false, features = ["i2c"] }
 
 [package.metadata.docs.rs]
 all-features = true
