@@ -94,39 +94,52 @@ impl DeviceClockData {
         self.month
     }
 
-    /// Year.
+    /// Year, 0-99 (meaning 2000-2099).
     #[must_use]
     pub fn year(&self) -> u8 {
         self.year
     }
+
+    /// Full four-digit year, 2000-2099.
+    #[must_use]
+    pub fn full_year(&self) -> u16 {
+        CurrentYear::MIN + u16::from(self.year)
+    }
 }
 
-/// Creates a tuple to hold the current year.
-#[derive(Debug, Default)]
+/// A year the chip can store: 2000-2099, the range its leap-year logic supports (manual p.13-14).
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub struct CurrentYear(u8);
 
 impl CurrentYear {
-    /// Provides the current year as a [`u8`].
-    pub fn new(value: u16) -> Self {
-        if value < 1970 {
-            panic!("Year must be greater than 1970");
-        }
+    /// First year the chip handles.
+    pub const MIN: u16 = 2000;
+    /// Last year the chip handles.
+    pub const MAX: u16 = 2099;
 
-        if value < 2000 {
-            Self((value - 1900) as u8)
-        } else {
-            Self((value - 2000) as u8)
-        }
-    }
-
+    /// Two-digit year as stored in the chip's Year register, 0-99.
+    #[must_use]
     pub const fn value(&self) -> u8 {
         self.0
     }
+
+    /// Full four-digit year.
+    #[must_use]
+    pub const fn full(&self) -> u16 {
+        Self::MIN + self.0 as u16
+    }
 }
 
-impl From<u8> for CurrentYear {
-    fn from(value: u8) -> Self {
-        Self(value)
+/// Fails, returning the input, for years outside 2000-2099.
+impl TryFrom<u16> for CurrentYear {
+    type Error = u16;
+
+    fn try_from(year: u16) -> Result<Self, Self::Error> {
+        if (Self::MIN..=Self::MAX).contains(&year) {
+            Ok(Self((year - Self::MIN) as u8))
+        } else {
+            Err(year)
+        }
     }
 }
 
@@ -249,8 +262,7 @@ impl defmt::Format for Weekday {
 
 /// Enumerated type values for the month register.
 #[repr(u8)]
-#[allow(dead_code)]
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub enum Month {
     #[default]
     /// January
@@ -353,24 +365,14 @@ impl defmt::Format for Month {
     }
 }
 
-/// Enumerated type values for the year.
-#[derive(Debug, Copy, Clone)]
-#[allow(dead_code)]
-pub enum Year {
-    /// 20th Century Fox. Definitely, better times.
-    TwentiethCentury(u8),
-    /// Reality.
-    TwentyFirstCentury(u8),
-}
-
-impl Default for Year {
+impl Default for DateTimeBuilder {
     fn default() -> Self {
-        Self::TwentyFirstCentury(20)
+        Self::new()
     }
 }
 
 /// Creates a [`DateTimeBuilder`] to set the time.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DateTimeBuilder {
     hours: u8,
     minutes: u8,
@@ -382,7 +384,7 @@ pub struct DateTimeBuilder {
 }
 
 impl DateTimeBuilder {
-    /// Creates a new [`DateTimeBuilder`], defaulting to the UNIX epoch.
+    /// Creates a new [`DateTimeBuilder`] at 2000-01-01 00:00:00, a Saturday: the first date the chip supports.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -390,9 +392,9 @@ impl DateTimeBuilder {
             minutes: 0,
             seconds: 0,
             date: 1,
-            weekday: Weekday::Thursday,
+            weekday: Weekday::Saturday,
             month: Month::January,
-            year: CurrentYear::new(1970),
+            year: CurrentYear::default(),
         }
     }
 

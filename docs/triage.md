@@ -26,7 +26,7 @@ A note on the register map: the addresses in `src/internal/registers.rs` (Hundre
 
 ## P0: CI is broken
 
-### 1. The CI `build` job fails under `-D warnings`. Confirmed.
+### 1. The CI `build` job fails under `-D warnings`. Partly fixed: the dead-code warnings are gone (types exported, see item 15); the three unused `log_*` macros still warn.
 
 The default features produce 7 warnings. Every other feature combination also warns.
 
@@ -135,7 +135,7 @@ The capture shows `00:07:07, Saturday, 00 January 2000`. That is an unset chip: 
 
 The manual (p.13, p.24) gives the power-on value of every time and calendar register as undefined ("XX"), and says the Date register "has to be replaced by a valid initial value (01 to 31)". So `00` and the weekday "Saturday" in the capture are both arbitrary power-on contents. The fix is item 11: detect V2F and refuse the reading.
 
-### 13. Year and century handling is inconsistent. Confirmed.
+### 13. Year and century handling is inconsistent. Fixed: `CurrentYear` accepts only 2000-2099 via `TryFrom<u16>`, the builder defaults to 2000-01-01 (Saturday), `Year`/`set_century` are removed, and the formatter always prints 20xx.
 
 - The chip stores a 2-digit year (00-99). The "2000" in the capture comes from `ReadingFormatter`'s default `Year::TwentyFirstCentury` (`src/models.rs:362-363`), not from the chip.
 - `DateTimeBuilder::new()` defaults to 1970-01-01, Thursday (`src/models.rs:388-390`). Written to the chip, that reads back as **2070**.
@@ -155,7 +155,7 @@ By comparison, the capture shows an NTP offset of -0.73 s, a 54 ms round trip an
 
 Also, `set_datetime(...).expect(...)` (`external_rtc.rs:60`) panics the task on any bus error.
 
-### 15. Several types users need are unreachable. Confirmed.
+### 15. Several types users need are unreachable. Fixed: `Weekday`, `Month`, `CurrentYear` and `DateTimeBuilder` are exported from the crate root.
 
 `Weekday`, `Month`, `Year`, `CurrentYear` and `DateTimeBuilder` are `pub`, but they sit in the private `mod models` and are not re-exported. As a result:
 

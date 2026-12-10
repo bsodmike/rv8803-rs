@@ -28,9 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `set_datetime` returns `DeviceError::InvalidValue` for out-of-range fields, without touching the bus.
 - `DeviceError` implements `Display` and `core::error::Error`.
 
+- __Breaking Change__: years are limited to 2000-2099, the range the chip's leap-year logic supports. `CurrentYear::new` (which panicked before 1970 and mapped 1970 and 2070 to the same value) is replaced by `CurrentYear::try_from(u16)`. The `Year` enum and `ReadingFormatter::set_century`/`century` are removed; readings always print as 20xx.
+- `DateTimeBuilder::new()` (and `Default`) start at 2000-01-01, a Saturday, not 1970-01-01.
+- `Weekday`, `Month`, `CurrentYear` and `DateTimeBuilder` are exported from the crate root.
+- `DeviceClockData::full_year()` and `CurrentYear::full()` return the four-digit year.
+
 ### Fixed
 
 - `DateTimeBuilder::build` dropped the weekday.
+- A 1970 date written through the builder read back as 2070.
 
 ## [4.0.0] - 06 October 2024
 

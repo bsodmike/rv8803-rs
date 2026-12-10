@@ -1,22 +1,21 @@
 use crate::formatter::ByteMutWriter;
-use crate::models::Year;
+use crate::models::CurrentYear;
 
 use core::fmt::Write;
 
 pub fn left_pad<'a>(buf: &'a mut ByteMutWriter<'_>, value: u8) -> &'a str {
     buf.clear();
-    write!(buf, "{}{}", common_padding(value), value).unwrap();
+    // ByteMutWriter truncates rather than erroring, so the result carries no information.
+    let _ = write!(buf, "{}{}", common_padding(value), value);
 
     buf.as_str()
 }
 
-pub fn pad_year<'a>(buf: &'a mut ByteMutWriter<'_>, value: u8, century: Year) -> &'a str {
+/// Renders the chip's 0-99 year as 2000-2099, the only century it supports.
+pub fn pad_year<'a>(buf: &'a mut ByteMutWriter<'_>, value: u8) -> &'a str {
     buf.clear();
-
-    match century {
-        Year::TwentiethCentury(_) => write!(buf, "19{}{}", common_padding(value), value).unwrap(),
-        Year::TwentyFirstCentury(_) => write!(buf, "20{}{}", common_padding(value), value).unwrap(),
-    }
+    // ByteMutWriter truncates rather than erroring, so the result carries no information.
+    let _ = write!(buf, "{}", CurrentYear::MIN + u16::from(value));
 
     buf.as_str()
 }

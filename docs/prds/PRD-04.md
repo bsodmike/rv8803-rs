@@ -25,7 +25,7 @@ The driver had four gaps:
 
 ## 3. Non-Goals
 
-- Year and century types (`CurrentYear`, `Year`); see triage item 13.
+- Year and century types: done separately afterwards (triage item 13), with 2000-2099 only.
 - Aligning the time to the sub-second when setting it; see triage items 7 and 14.
 - Removing `chip_id` (triage item 17), and the remaining CI warnings (triage item 1).
 - Firmware changes in `esp32-poc-01`.

@@ -189,6 +189,7 @@ impl<B: I2c<TenBitAddress>> Device<B, I2cInterface<TenBitAddress>> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     extern crate std;
     use std::vec;
@@ -390,5 +391,69 @@ mod tests {
         );
         assert_eq!(Weekday::from_sunday_zero_offset(6), Some(Weekday::Saturday));
         assert_eq!(Weekday::from_sunday_zero_offset(7), None);
+    }
+
+    #[test]
+    fn current_year_accepts_only_2000_to_2099() {
+        use crate::CurrentYear;
+
+        for bad in [0u16, 1970, 1999, 2100, 2256] {
+            assert_eq!(CurrentYear::try_from(bad), Err(bad));
+        }
+        let y = CurrentYear::try_from(2026).unwrap();
+        assert_eq!((y.value(), y.full()), (26, 2026));
+        assert_eq!(CurrentYear::try_from(2099).unwrap().value(), 99);
+        assert_eq!(CurrentYear::default().full(), 2000);
+    }
+
+    #[test]
+    fn builder_defaults_to_2000_01_01_saturday() {
+        use crate::{DateTimeBuilder, Weekday};
+
+        let d = DateTimeBuilder::new().build();
+
+        assert_eq!((d.full_year(), d.month, d.date), (2000, 1, 1));
+        assert_eq!(d.weekday, Weekday::Saturday);
+    }
+
+    #[test]
+    fn builder_output_round_trips_through_the_chip() {
+        use crate::{CurrentYear, DateTimeBuilder, Month, ReadingFormatter, Weekday};
+        use std::string::ToString;
+
+        let d = DateTimeBuilder::new()
+            .year(CurrentYear::try_from(2026).unwrap())
+            .month(Month::December)
+            .date(9)
+            .weekday(Weekday::Wednesday)
+            .hours(15)
+            .minutes(3)
+            .seconds(28)
+            .build();
+        let exp = [
+            Transaction::write_read(ADDR, vec![CONTROL], vec![0x00]),
+            Transaction::write(ADDR, vec![CONTROL, 0x01]),
+            Transaction::write(
+                ADDR,
+                vec![SECONDS, 0x28, 0x03, 0x15, 0x08, 0x09, 0x12, 0x26],
+            ),
+            Transaction::write(ADDR, vec![CONTROL, 0x00]),
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x03]),
+            Transaction::write(ADDR, vec![FLAG, 0x00]),
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x00]),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], WED_BLOCK.to_vec()),
+        ];
+
+        let read = with_device(&exp, |c| {
+            c.set_datetime(&d)?;
+            c.read_now()
+        })
+        .unwrap();
+
+        assert_eq!(read.full_year(), 2026);
+        assert_eq!(
+            ReadingFormatter::new(read).to_string(),
+            "15:03:28, Wednesday, 09 December 2026"
+        );
     }
 }

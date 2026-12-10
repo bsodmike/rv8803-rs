@@ -1,6 +1,6 @@
+use crate::DeviceClockData;
 use crate::formatter::ByteMutWriter;
 use crate::models::{Month, Weekday};
-use crate::{DeviceClockData, models::Year};
 
 mod padding;
 use padding::*;
@@ -20,32 +20,17 @@ pub struct Parts<'a> {
 #[derive(Copy, Clone, Default)]
 pub struct ReadingFormatter {
     data: DeviceClockData,
-    /// Current century
-    century: Year,
 }
 
 impl ReadingFormatter {
     /// Creates a [`ReadingFormatter`]
     pub fn new(data: DeviceClockData) -> Self {
-        Self {
-            data,
-            century: Year::default(),
-        }
-    }
-
-    /// Set the century. This is mainly used for presentational purposes.
-    pub fn set_century(&mut self, value: Year) {
-        self.century = value
+        Self { data }
     }
 
     /// Get the clock data.
     pub fn data(&self) -> DeviceClockData {
         self.data
-    }
-
-    /// Get the century.
-    pub fn century(&self) -> Year {
-        self.century
     }
 
     pub fn with_parts<R>(&self, f: impl FnOnce(Parts<'_>) -> R) -> R {
@@ -67,7 +52,7 @@ impl ReadingFormatter {
         let minutes = left_pad(&mut mw, data.minutes);
         let seconds = left_pad(&mut sw, data.seconds);
         let day = left_pad(&mut dw, data.date);
-        let year = pad_year(&mut yw, data.year, self.century());
+        let year = pad_year(&mut yw, data.year);
 
         f(Parts {
             hours,

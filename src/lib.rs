@@ -2,10 +2,9 @@
 
 #![no_std]
 #![forbid(unsafe_code)]
-// #![deny(dead_code, unused_imports, clippy::unwrap_used)]
-#![cfg_attr(docsrs, feature(doc_cfg), feature(doc_auto_cfg))]
+#![deny(dead_code, unused_imports, clippy::unwrap_used)]
 // #![deny(missing_docs)]
-// #![deny(dead_code, unused_imports)]
+#![cfg_attr(docsrs, feature(doc_cfg), feature(doc_auto_cfg))]
 
 mod error;
 #[allow(dead_code)]
@@ -32,8 +31,8 @@ mod chip;
 pub use crate::{
     chip::{Config, Device, DeviceError, I2cAddressing, I2cInterface},
     log::ReadingFormatter,
+    models::{CurrentYear, DateTimeBuilder, DeviceClockData, Month, Weekday},
 };
-pub use models::{DeviceClockData, Weekday};
 
 /// Re-exports
 pub mod prelude {}
