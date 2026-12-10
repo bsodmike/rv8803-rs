@@ -3,6 +3,7 @@
 **Crate:** `rv8803`
 **Status:** Implemented (2026-12-10)
 **Decision record:** `docs/adrs/2026-12-10.adr-driver-correctness-api.md`
+**Review learnings and open items:** `docs/adrs/2026-12-10.adr-driver-review-learnings.md`
 **Source of truth:** `datasheets/RV-8803-C7_App-Manual.pdf` Rev. 1.7 (cited as "manual p.N")
 
 ## 1. Background
@@ -25,10 +26,10 @@ The driver had four gaps:
 
 ## 3. Non-Goals
 
-- Year and century types: done separately afterwards (triage item 13), with 2000-2099 only.
-- Aligning the time to the sub-second when setting it; see triage items 7 and 14.
-- Removing `chip_id` (triage item 17), and the remaining CI warnings (triage item 1).
-- Firmware changes in `esp32-poc-01`.
+- Year and century types: done separately afterwards, with 2000-2099 only.
+- Aligning the time to the sub-second when setting it (open).
+- Removing `chip_id` (open), and the remaining CI warnings (since fixed).
+- Changes to downstream firmware.
 
 ## 4. Requirements
 
@@ -73,7 +74,7 @@ The driver had four gaps:
 
 ## 5. Acceptance criteria
 
-- [x] `cargo b` shows no new warnings. The 7 existing ones remain (triage item 1).
+- [x] `cargo b` shows no new warnings. The 7 warnings that predate this work were fixed separately afterwards.
 - [x] `cargo test` passes, covering:
   - [x] burst decode with masked bits
   - [x] V2F rejection with no time read
@@ -89,8 +90,9 @@ The driver had four gaps:
 
 ## 6. Migration (firmware)
 
-In `esp32-poc-01/firmware-003-esp32/src/tasks/external_rtc.rs`:
+In firmware that builds `DeviceClockData` from a jiff datetime:
 
 - `weekday: Weekday::from_sunday_zero_offset(datetime.weekday().to_sunday_zero_offset() as u8).expect("weekday 0-6")`
+- `year: CurrentYear::try_from(datetime.year() as u16).expect("2000-2099").value()`
 - `hundredths: 0`. The register is read-only.
 - Treat `Err(DeviceError::TimeInvalid)` from `read_now` as "RTC not set yet", not as a fault.
