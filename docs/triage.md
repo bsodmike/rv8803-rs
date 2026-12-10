@@ -9,6 +9,7 @@ Sources:
 - A docs build with `--cfg docsrs` on `rustc 1.102.0-nightly`.
 - The `ntp_result.png` log capture.
 - `esp32-poc-01/firmware-003-esp32/src/tasks/external_rtc.rs`, where the firmware uses this crate.
+- `datasheets/RV-8803-C7_App-Manual.pdf` (Rev. 1.7, September 2026), cited below as "manual p.N".
 
 Priority key:
 
@@ -17,9 +18,9 @@ Priority key:
 - **P2**: API or docs debt.
 - **P3**: Hygiene.
 
-Each item has a status. **Confirmed** means it was reproduced with the compiler or read directly in the code. **Suspected** means it needs checking against hardware or the datasheet.
+Each item has a status. **Confirmed** means it was reproduced with the compiler, read directly in the code, or checked against the manual. **Suspected** means it needs checking against hardware. **Resolved** means the manual showed it is not a bug.
 
-A note on the register map: the addresses in `src/internal/registers.rs` (Hundredths 0x10 through Year 0x17, and Extension/Flag/Control at 0x1D-0x1F) use the RV-8803 extended register block. They are correct, and this list raises no issue with them.
+A note on the register map: the addresses in `src/internal/registers.rs` (Hundredths 0x10 through Year 0x17, and Extension/Flag/Control at 0x1D-0x1F) use the RV-8803 extended register block. They match the manual (p.10-11), and this list raises no issue with them. Values written in the basic block (00h-0Fh) and the extended block (10h-1Fh) mirror each other automatically.
 
 ---
 
@@ -61,25 +62,27 @@ linux-embedded-hal = { version = "0.4", default-features = false, features = ["i
 
 Fix applied: `weekday: 1u8 << datetime.weekday().to_sunday_zero_offset()`, with a comment explaining that each day is a single bit. The shift was checked on the host for all seven days. The root cause in the driver (item 8) is still open.
 
-### 5. `DateTimeBuilder::build` drops the weekday. Confirmed.
+The manual (p.13) says only that bit 0 is weekday 1 through bit 6 is weekday 7, each "assigned by the user", and "do not set 1 to more than one bit". Sunday = bit 0 is a convention, shared by this crate's `Weekday` enum, the Linux driver and SparkFun's. The day counter just rotates the bit at midnight, so any mapping works as long as reads and writes use the same one.
+
+### 5. `DateTimeBuilder::build` drops the weekday. Fixed (PRD-04).
 
 `src/models.rs:445-453` builds the result with `..Default::default()` and never uses `self.weekday`. The output weekday is always 0, which is invalid on the chip.
 
-### 6. `set_datetime` never sets RESET before writing. Suspected; check the datasheet procedure.
+### 6. `set_datetime` never sets RESET before writing. Fixed (PRD-04): RESET on, burst write, RESET off.
 
-`src/internal/update.rs:38-43` only clears Control bit 0 after the writes. If RESET was not already set, clearing it does nothing. The expected sequence is:
+`src/internal/update.rs:38-43` only clears Control bit 0 after the writes. If RESET was not already set, clearing it does nothing. The manual's procedure (p.42, 4.13 "RESET BIT FUNCTION") is:
 
-1. Set RESET.
-2. Write the time registers.
-3. Clear RESET.
+1. Set RESET to 1 "to prevent a timer update while setting the time". This holds the prescaler (F2 to F14) in reset, stops the 1 Hz tick and clears 100th Seconds to 00 (p.20).
+2. Write the clock and calendar registers.
+3. Release RESET to 0 "to start the time circuits".
 
-That sequence keeps the sub-second divider aligned with the new time.
+Control bits 7:6 are reserved and must stay 0 (p.20), so set and clear RESET by read-modify-write.
 
-### 7. Hundredths is never written. Confirmed.
+### 7. Hundredths cannot be written. Resolved: not a bug. Documented as read-only on `DeviceClockData` (PRD-04).
 
-`set_datetime` skips register 0x10. The firmware computes hundredths from `seconds_fraction` (`external_rtc.rs:48`; the capture gives 90), and the driver discards it. Writing 0x10 needs the RESET sequence in item 6. Decide whether hundredths are settable at all; if they are not, document that.
+The manual (p.11-12) marks 10h "100th Seconds (Read Only)". It is cleared to 00 when the Seconds register is written or RESET is set. The firmware's `hundredths` value (`external_rtc.rs:48`) is ignored, which is correct, but it is misleading: document on `DeviceClockData` that `hundredths` is read-only. Sub-second accuracy comes from releasing RESET at the right moment, for example writing `seconds + 1` and releasing RESET at the next whole second of NTP time (see item 14).
 
-### 8. The driver uses a raw `u8` for the weekday. Confirmed.
+### 8. The driver uses a raw `u8` for the weekday. Fixed (PRD-04): `weekday` is now the `Weekday` enum.
 
 `DeviceClockData.weekday` is a raw `u8` with no type and no documentation.
 
@@ -92,34 +95,45 @@ Fix options:
 - Use the `Weekday` enum in `DeviceClockData`.
 - Or, at minimum, validate that exactly one bit is set and document the single-bit encoding.
 
-### 9. No validation on write. Confirmed.
+### 9. No validation on write. Fixed (PRD-04): out-of-range fields return `DeviceError::InvalidValue`.
 
-`dec_to_bcd` (`src/models.rs:466`) gives a wrong BCD for 100-159 and overflows at 160 or more, which panics in debug builds. No ranges are checked: hours 0-23, minutes and seconds 0-59, date 1-31, month 1-12, year 0-99. Return an error variant instead.
+`dec_to_bcd` (`src/models.rs:466`) gives a wrong BCD for 100-159 and overflows at 160 or more, which panics in debug builds. No ranges are checked. The manual's ranges (p.12-14) are: seconds and minutes 00-59, hours 00-23 (24-hour only), date 01-31, month 01-12, year 00-99. Return an error variant instead.
 
 ---
 
 ## P1: Correctness and robustness
 
-### 10. Reads and writes are not atomic. Confirmed.
+### 10. Reads and writes are not atomic. Fixed (PRD-04): burst read with the seconds-59 re-read, and a burst write.
 
-`now()` makes 8 separate I2C transactions and `set_datetime` makes 7. A rollover between transactions can give a torn time, for example 12:59:59 read as 13:59:59. Use one burst `write_read` from 0x10 for 8 bytes, and one burst write.
+`now()` makes 8 separate I2C transactions and `set_datetime` makes 7. A rollover between transactions can give a torn time, for example 12:59:59 read as 13:59:59.
 
-### 11. No check that the stored time is valid. Confirmed.
+The manual says the time registers "cannot be frozen" during a read (p.10, p.41), so even a burst read can tear. Its procedure (p.41, 4.12):
+
+1. Read all time and calendar registers. The register address auto-increments on reads and writes (p.10, p.51-52), so one `write_read` from 0x10 for 8 bytes does it. The read must finish within one second.
+2. If Seconds is 59, read again.
+3. If Seconds is still 59, the first read is valid. Otherwise the second read is valid.
+
+Writes should be one burst `write` from 0x11 for 7 bytes, inside the RESET sequence of item 6. Also mask the always-0 bits on read (p.12-13): seconds and minutes `0x7f`, hours and date `0x3f`, month `0x1f`, weekday `0x7f`.
+
+### 11. No check that the stored time is valid. Fixed (PRD-04): `read_now` returns `DeviceError::TimeInvalid` while V2F is set, and `set_datetime` clears V1F/V2F.
 
 The driver never reads the Flag register (0x1E) for V1F/V2F, the voltage-low flags. An unset chip, or one that lost backup power, is reported as a real time.
 
-The capture shows `00:07:07, Saturday, 00 January 2000`, which is an unset chip. Options:
+The manual (p.19, p.24) says:
 
-- Expose the flag state.
-- Return an error such as `DeviceError::TimeInvalid`.
-- Clear the flags in `set_datetime`.
+- V2F is set at power-on and when the supply drops below VLOW2, meaning "the data in the device are no longer valid. All registers must be initialized".
+- V1F is set at power-on and below VLOW1 (1.2 V), meaning temperature compensation stopped.
+- Writing 0 to either flag clears both.
 
-### 12. A date of `00` was read from the chip. Suspected.
+The capture shows `00:07:07, Saturday, 00 January 2000`. That is an unset chip: V2F would have been set. Options:
 
-The date register range is 1-31. Compare the observed value with the power-on reset table in the RV-8803 application manual.
+- Return an error such as `DeviceError::TimeInvalid` while V2F is set (the Linux driver does this).
+- Or expose the flag state.
+- Either way, clear V1F/V2F at the end of `set_datetime`.
 
-- If the manual says the reset value is `01`, something is writing or misreading 0x15. That capture was taken before commit `4056469`, which moved the RTC to i2c0, so re-test on the current build.
-- If the manual allows `00`, then this is just the reset state, and item 11 covers it.
+### 12. A date of `00` was read from the chip. Resolved: power-on garbage, not a bug.
+
+The manual (p.13, p.24) gives the power-on value of every time and calendar register as undefined ("XX"), and says the Date register "has to be replaced by a valid initial value (01 to 31)". So `00` and the weekday "Saturday" in the capture are both arbitrary power-on contents. The fix is item 11: detect V2F and refuse the reading.
 
 ### 13. Year and century handling is inconsistent. Confirmed.
 
@@ -128,7 +142,7 @@ The date register range is 1-31. Compare the observed value with the power-on re
 - `CurrentYear::new` maps 1970 and 2070 to the same byte. It panics below 1970 (`src/models.rs:110-112`) and silently truncates from 2256. Its panic message says "greater than 1970", but 1970 itself is accepted.
 - The `u8` payload of `Year` (for example `TwentyFirstCentury(20)`) is ignored by `pad_year`.
 
-Decide on a supported range, for example 2000-2099. Default to 2000-01-01, Saturday, which is the chip's natural zero. Then drop or correct the 1970 path.
+The manual settles the range: "Leap years are correctly handled from 2000 to 2099" (p.13-14), so support 2000-2099 only, and drop the 1970 path and `Year::TwentiethCentury`. The chip has no default date: power-on values are undefined (p.24). The builder can still default to 2000-01-01 (a Saturday), but only as a placeholder.
 
 ### 14. The firmware sets the RTC with a stale SNTP result. Confirmed, in the firmware.
 

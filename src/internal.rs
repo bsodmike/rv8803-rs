@@ -1,4 +1,4 @@
-use crate::error::DriverError;
+use crate::error::{ClockError, DriverError};
 use crate::internal::{address::SlaveAddress, registers as ClockRegisters};
 
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress};
@@ -25,33 +25,28 @@ impl<I2C, M> Driver<I2C, M>
 where
     M: AddressMode + Copy,
     I2C: I2c<M>,
-    I2C::Error: Into<DriverError<I2C::Error>>,
 {
     /// Creates a new driver from an I2C peripheral.
     pub fn new(i2c: I2C, addr: M) -> Self {
         Driver { addr, i2c }
     }
 
-    // PLACEHOLDER: generic register read, not tied to a verified RV-8803
-    // register map. Used for plumbing/testing only (e.g. `Chip::chip_id`).
-    // TODO: replace with real register accessors once the datasheet is checked.
-    /// Write `reg`, then read `buf.len()` bytes back.
+    /// Write `reg`, then read `buf.len()` bytes back; the chip auto-increments the address.
     pub(crate) fn read_reg(
         &mut self,
         reg: u8,
         buf: &mut [u8],
     ) -> Result<(), DriverError<I2C::Error>> {
-        self.i2c.write_read(self.addr, &[reg], buf)?; // blanket From<E> for DriverError<E>
-        Ok(())
+        self.i2c
+            .write_read(self.addr, &[reg], buf)
+            .map_err(DriverError::I2c)
     }
 
-    // PLACEHOLDER: generic single-byte register write, same caveat as
-    // `read_reg`. Nothing calls it yet.
-    // TODO: replace or remove once real register writes are defined.
-    /// Optional: the matching write.
+    /// Write a single byte to `reg`.
     pub(crate) fn write_reg(&mut self, reg: u8, val: u8) -> Result<(), DriverError<I2C::Error>> {
-        self.i2c.write(self.addr, &[reg, val])?;
-        Ok(())
+        self.i2c
+            .write(self.addr, &[reg, val])
+            .map_err(DriverError::I2c)
     }
 
     // FIXME: Change I2C address
@@ -92,19 +87,27 @@ where
 
 // RegisterAccess
 
+/// Most data bytes `write_registers` sends in one transaction.
+pub(crate) const MAX_BURST_WRITE: usize = 8;
+
 pub(crate) trait RegisterAccess {
-    type Error;
+    type Error: From<ClockError>;
 
     fn read_register(&mut self, reg: u8) -> Result<u8, Self::Error>;
 
     fn write_register(&mut self, reg: u8, value: u8) -> Result<(), Self::Error>;
+
+    /// Read `buf.len()` consecutive registers starting at `start`, in one transaction.
+    fn read_registers(&mut self, start: u8, buf: &mut [u8]) -> Result<(), Self::Error>;
+
+    /// Write up to [`MAX_BURST_WRITE`] consecutive registers starting at `start`, in one transaction.
+    fn write_registers(&mut self, start: u8, data: &[u8]) -> Result<(), Self::Error>;
 }
 
 impl<I2C, M> RegisterAccess for Driver<I2C, M>
 where
     M: AddressMode + Copy,
     I2C: I2c<M>,
-    I2C::Error: Into<DriverError<I2C::Error>>,
 {
     type Error = DriverError<I2C::Error>;
 
@@ -118,5 +121,25 @@ where
 
     fn write_register(&mut self, reg: u8, value: u8) -> Result<(), Self::Error> {
         self.write_reg(reg, value)
+    }
+
+    // Burst read using the chip's register auto-increment.
+    fn read_registers(&mut self, start: u8, buf: &mut [u8]) -> Result<(), Self::Error> {
+        self.read_reg(start, buf)
+    }
+
+    // Burst write of the start address followed by the data bytes.
+    fn write_registers(&mut self, start: u8, data: &[u8]) -> Result<(), Self::Error> {
+        if data.len() > MAX_BURST_WRITE {
+            return Err(ClockError::InvalidValue.into());
+        }
+
+        let mut frame = [0u8; MAX_BURST_WRITE + 1];
+        frame[0] = start;
+        frame[1..=data.len()].copy_from_slice(data);
+
+        self.i2c
+            .write(self.addr, &frame[..=data.len()])
+            .map_err(DriverError::I2c)
     }
 }

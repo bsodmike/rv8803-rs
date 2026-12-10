@@ -1,47 +1,66 @@
-use super::registers::ClockRegisters;
+use super::registers::{
+    CONTROL_RESET, CONTROL_WRITABLE, ClockRegisters, FLAG_V1F, FLAG_V2F, Register,
+};
+use crate::error::ClockError;
 use crate::internal::RegisterAccess;
-use crate::internal::registers::Register;
 use crate::models::DeviceClockData;
+use crate::models::misc::dec_to_bcd;
 
 pub(crate) trait Updatable {
     /// Set the date and time.
     ///
     /// # Errors
     ///
-    /// Returns an error if a register read or write fails.
+    /// Returns an error if a field is out of range, or a register read or write fails.
     fn set_datetime<R: RegisterAccess>(&self, access: &mut R) -> Result<(), R::Error>;
 }
 
+/// Set the time with the manual's RESET procedure (p.42), then clear V1F/V2F.
 impl Updatable for DeviceClockData {
     fn set_datetime<R: RegisterAccess>(&self, access: &mut R) -> Result<(), R::Error> {
-        use crate::models::misc::dec_to_bcd;
+        validate(self)?;
 
         let mut cr = ClockRegisters;
 
-        // Stored as BCD values.
-        cr.write_register(access, Register::Hours, dec_to_bcd(self.hours()))?;
+        let ctrl = cr.read_register(access, Register::Control)? & CONTROL_WRITABLE;
+        cr.write_register(access, Register::Control, ctrl | CONTROL_RESET)?;
 
-        cr.write_register(access, Register::Minutes, dec_to_bcd(self.minutes()))?;
+        // Seconds..Year; 100th Seconds is read-only and was cleared by RESET.
+        let block = [
+            dec_to_bcd(self.seconds),
+            dec_to_bcd(self.minutes),
+            dec_to_bcd(self.hours),
+            self.weekday as u8,
+            dec_to_bcd(self.date),
+            dec_to_bcd(self.month),
+            dec_to_bcd(self.year),
+        ];
+        let written = cr.write_block(access, Register::Seconds, &block);
 
-        cr.write_register(access, Register::Seconds, dec_to_bcd(self.seconds()))?;
+        // Release RESET even if the write failed, so the clock is not left stopped.
+        let released = cr.write_register(access, Register::Control, ctrl & !CONTROL_RESET);
+        written?;
+        released?;
 
-        cr.write_register(access, Register::Date, dec_to_bcd(self.date()))?;
-
-        cr.write_register(access, Register::Month, dec_to_bcd(self.month()))?;
-
-        cr.write_register(access, Register::Year, dec_to_bcd(self.year()))?;
-
-        // Weekday is stored as a single-bit value.
-        cr.write_register(access, Register::Weekday, self.weekday())?;
-
-        // Clear RESET bit in the Control register.
-        cr.write_bit(
-            access,
-            Register::Control.address(),
-            Register::ControlReset.address(),
-            false,
-        )?;
+        let flags = cr.read_register(access, Register::Flag)?;
+        cr.write_register(access, Register::Flag, flags & !(FLAG_V1F | FLAG_V2F))?;
 
         Ok(())
+    }
+}
+
+/// Reject values outside the ranges in manual p.12-14 before touching the bus.
+fn validate(d: &DeviceClockData) -> Result<(), ClockError> {
+    let ok = d.seconds <= 59
+        && d.minutes <= 59
+        && d.hours <= 23
+        && (1..=31).contains(&d.date)
+        && (1..=12).contains(&d.month)
+        && d.year <= 99;
+
+    if ok {
+        Ok(())
+    } else {
+        Err(ClockError::InvalidValue)
     }
 }

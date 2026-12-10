@@ -4,21 +4,21 @@ use core::fmt::Debug;
 /// Holds the clock data.
 #[derive(Debug, Copy, Clone, Default)]
 pub struct DeviceClockData {
-    /// Hundredths.
+    /// Hundredths of a second, 0-99. Read-only on the chip: `set_datetime` ignores it.
     pub hundredths: u8,
-    /// Seconds.
+    /// Seconds, 0-59.
     pub seconds: u8,
-    /// Minutes.
+    /// Minutes, 0-59.
     pub minutes: u8,
-    /// Hours.
+    /// Hours, 0-23.
     pub hours: u8,
     /// Weekday.
-    pub weekday: u8,
-    /// Date.
+    pub weekday: Weekday,
+    /// Day of the month, 1-31.
     pub date: u8,
-    /// Month.
+    /// Month, 1-12.
     pub month: u8,
-    /// Year.
+    /// Year within 2000-2099, as 0-99.
     pub year: u8,
 }
 
@@ -38,7 +38,7 @@ impl DeviceClockData {
         date: u8,
         month: u8,
         year: u8,
-        weekday: u8,
+        weekday: Weekday,
     ) -> Self {
         Self {
             hundredths: 0,
@@ -78,7 +78,7 @@ impl DeviceClockData {
 
     /// Weekday.
     #[must_use]
-    pub fn weekday(&self) -> u8 {
+    pub fn weekday(&self) -> Weekday {
         self.weekday
     }
 
@@ -168,9 +168,9 @@ impl core::fmt::Debug for ReadingFormatter {
     }
 }
 
-/// Enumerated type values for the weekday register.
-#[derive(Debug, Default)]
-#[allow(dead_code)]
+/// Weekday register value: one bit per day, Sunday = bit 0 through Saturday = bit 6.
+#[repr(u8)]
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub enum Weekday {
     #[default]
     /// Sunday
@@ -189,29 +189,34 @@ pub enum Weekday {
     Saturday = 64,
 }
 
-// FIXME this causes [defmt] to get stuck. Why?
-// impl From<u8> for Weekday {
-//     fn from(value: u8) -> Self {
-//         Self::into(value.into())
-//     }
-// }
+/// Fails, returning the byte, unless exactly one of bits 0-6 is set.
+impl TryFrom<u8> for Weekday {
+    type Error = u8;
 
-#[allow(dead_code)]
-#[allow(clippy::match_same_arms)]
-impl Weekday {
-    /// Get variant from a provided value.
-    #[must_use]
-    pub fn from(val: u8) -> Self {
+    // Decode a raw weekday register byte, rejecting zero or multiple bits.
+    fn try_from(val: u8) -> Result<Self, Self::Error> {
         match val {
-            1 => Self::Sunday,
-            2 => Self::Monday,
-            4 => Self::Tuesday,
-            8 => Self::Wednesday,
-            16 => Self::Thursday,
-            32 => Self::Friday,
-            64 => Self::Saturday,
-            _ => Self::Sunday,
+            1 => Ok(Self::Sunday),
+            2 => Ok(Self::Monday),
+            4 => Ok(Self::Tuesday),
+            8 => Ok(Self::Wednesday),
+            16 => Ok(Self::Thursday),
+            32 => Ok(Self::Friday),
+            64 => Ok(Self::Saturday),
+            other => Err(other),
         }
+    }
+}
+
+impl Weekday {
+    /// Map a Sunday-based 0-6 day number (e.g. jiff's `to_sunday_zero_offset`) to a weekday.
+    #[must_use]
+    // Convert a 0-6 day index to its single-bit weekday.
+    pub fn from_sunday_zero_offset(n: u8) -> Option<Self> {
+        if n > 6 {
+            return None;
+        }
+        Self::try_from(1u8 << n).ok()
     }
 
     /// Full English name of the day.
@@ -447,6 +452,7 @@ impl DateTimeBuilder {
             hours: self.hours,
             minutes: self.minutes,
             seconds: self.seconds,
+            weekday: self.weekday,
             date: self.date,
             month: self.month as u8,
             year: self.year.value(),
@@ -465,5 +471,19 @@ pub mod misc {
 
     pub fn dec_to_bcd(value: u8) -> u8 {
         ((value / 10) * 0x10) + (value % 10)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        // Every value the chip can hold survives BCD encode then decode.
+        fn bcd_round_trip() {
+            for v in 0..=99u8 {
+                assert_eq!(bcd_to_dec(dec_to_bcd(v)), v);
+            }
+            assert_eq!(dec_to_bcd(59), 0x59);
+        }
     }
 }

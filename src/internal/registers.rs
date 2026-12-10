@@ -28,8 +28,6 @@ pub enum Register {
     Month = 0x16,
     /// Year
     Year = 0x17,
-    /// ControlReset
-    ControlReset = 0,
     /// Extension Register
     Extension = 0x1D,
     /// Flag Register
@@ -49,29 +47,20 @@ impl Register {
     }
 }
 
+/// Control register: RESET holds the prescaler and clears 100th Seconds (manual p.20).
+pub const CONTROL_RESET: u8 = 1 << 0;
+/// Control register bits 7:6 are reserved and must be written as 0 (manual p.20).
+pub const CONTROL_WRITABLE: u8 = 0x3F;
+/// Flag register: voltage dropped below VLOW1, temperature compensation stopped (manual p.19).
+pub const FLAG_V1F: u8 = 1 << 0;
+/// Flag register: voltage dropped below VLOW2 or power-on, time data invalid (manual p.19).
+pub const FLAG_V2F: u8 = 1 << 1;
+
 #[derive(Debug, Copy, Clone, Default)]
 #[allow(clippy::module_name_repetitions)]
 pub struct ClockRegisters;
 
 impl ClockRegisters {
-    /// Write a single bit to the specified register
-    pub fn write_bit<R: RegisterAccess>(
-        &mut self,
-        access: &mut R,
-        reg_addr: u8,
-        bit_addr: u8,
-        bit_to_write: bool,
-    ) -> Result<bool, R::Error> {
-        let mut value = self.read_register_by_addr(access, reg_addr)?;
-
-        value &= !(1 << bit_addr);
-        value |= u8::from(bit_to_write) << bit_addr;
-
-        self.write_register_by_addr(access, reg_addr, value)?;
-
-        Ok(true)
-    }
-
     pub fn read_register<R: RegisterAccess>(
         &mut self,
         access: &mut R,
@@ -89,19 +78,23 @@ impl ClockRegisters {
         access.write_register(register.address(), byte)
     }
 
-    pub fn read_register_by_addr<R: RegisterAccess>(
+    // Burst read of consecutive registers starting at `start`.
+    pub fn read_block<R: RegisterAccess>(
         &mut self,
         access: &mut R,
-        address: u8,
-    ) -> Result<u8, R::Error> {
-        access.read_register(address)
-    }
-    pub fn write_register_by_addr<R: RegisterAccess>(
-        &mut self,
-        access: &mut R,
-        address: u8,
-        byte: u8,
+        start: Register,
+        buf: &mut [u8],
     ) -> Result<(), R::Error> {
-        access.write_register(address, byte)
+        access.read_registers(start.address(), buf)
+    }
+
+    // Burst write of consecutive registers starting at `start`.
+    pub fn write_block<R: RegisterAccess>(
+        &mut self,
+        access: &mut R,
+        start: Register,
+        data: &[u8],
+    ) -> Result<(), R::Error> {
+        access.write_registers(start.address(), data)
     }
 }

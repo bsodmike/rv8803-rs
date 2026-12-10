@@ -75,7 +75,7 @@ impl ReadingFormatter {
             seconds,
             day,
             year,
-            weekday: Weekday::from(data.weekday),
+            weekday: data.weekday,
             month: Month::from(data.month),
         })
     }

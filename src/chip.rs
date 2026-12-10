@@ -3,23 +3,42 @@ use crate::internal::now::Readable;
 use crate::internal::update::Updatable;
 use crate::{DeviceClockData, Driver};
 
-use alloc::string::String;
+use core::fmt::{self, Debug, Display};
 use embedded_hal::i2c::{AddressMode, I2c, SevenBitAddress, TenBitAddress};
 
 /// Device error type which carries the bus error.
 #[derive(Debug)]
 pub enum DeviceError<E> {
+    /// I2C bus error.
     Bus(E),
-    ClockRead(String),
+    /// A clock field passed to `set_datetime` is out of range.
+    InvalidValue,
+    /// The chip's time is not valid (power was lost, or it was never set).
+    TimeInvalid,
 }
 
 impl<E> From<DriverError<E>> for DeviceError<E> {
     fn from(e: DriverError<E>) -> Self {
         match e {
             DriverError::I2c(e) => DeviceError::Bus(e),
+            DriverError::InvalidValue => DeviceError::InvalidValue,
+            DriverError::TimeInvalid => DeviceError::TimeInvalid,
         }
     }
 }
+
+/// Human-readable message for each device error.
+impl<E: Debug> Display for DeviceError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DeviceError::Bus(e) => write!(f, "I2C bus error: {e:?}"),
+            DeviceError::InvalidValue => f.write_str("clock value out of range"),
+            DeviceError::TimeInvalid => f.write_str("RTC time is invalid (not set or power lost)"),
+        }
+    }
+}
+
+impl<E: Debug> core::error::Error for DeviceError<E> {}
 
 /// Describes how the chip is addressed. It does not own the bus.
 pub trait I2cAddressing {
@@ -187,5 +206,189 @@ mod tests {
 
         let mut bus = chip.driver.release();
         bus.done()
+    }
+
+    const ADDR: u8 = 0x32;
+    const FLAG: u8 = 0x1E;
+    const CONTROL: u8 = 0x1F;
+    const HUNDREDTHS: u8 = 0x10;
+    const SECONDS: u8 = 0x11;
+
+    // 2026-12-09 15:03:28.90, Wednesday, as the chip stores it.
+    const WED_BLOCK: [u8; 8] = [0x90, 0x28, 0x03, 0x15, 0x08, 0x09, 0x12, 0x26];
+
+    // Run `f` against a mocked bus and assert every expected transaction happened.
+    fn with_device<T>(
+        expectations: &[Transaction],
+        f: impl FnOnce(&mut Device<Mock, I2cInterface>) -> T,
+    ) -> T {
+        let mut chip = Device::new_i2c(Mock::new(expectations), Config::default());
+        let out = f(&mut chip);
+        let (mut bus, _) = chip.release();
+        bus.done();
+        out
+    }
+
+    // The 15:03:28 Wednesday sample the chip would report.
+    fn wednesday() -> DeviceClockData {
+        DeviceClockData {
+            hundredths: 0,
+            seconds: 28,
+            minutes: 3,
+            hours: 15,
+            weekday: crate::Weekday::Wednesday,
+            date: 9,
+            month: 12,
+            year: 26,
+        }
+    }
+
+    #[test]
+    // A burst read decodes every field and ignores the always-0 bits.
+    fn read_now_decodes_burst() {
+        let mut block = WED_BLOCK;
+        block[1] |= 0x80;
+        block[3] |= 0xC0;
+        let exp = [
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x00]),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], block.to_vec()),
+        ];
+
+        let t = with_device(&exp, |c| c.read_now()).unwrap();
+
+        assert_eq!(t.hundredths, 90);
+        assert_eq!((t.hours, t.minutes, t.seconds), (15, 3, 28));
+        assert_eq!(t.weekday, crate::Weekday::Wednesday);
+        assert_eq!((t.date, t.month, t.year), (9, 12, 26));
+    }
+
+    #[test]
+    // V2F set means the time is invalid, and no time registers are read.
+    fn read_now_rejects_v2f() {
+        let exp = [Transaction::write_read(ADDR, vec![FLAG], vec![0x03])];
+
+        let r = with_device(&exp, |c| c.read_now());
+
+        assert!(matches!(r, Err(DeviceError::TimeInvalid)));
+    }
+
+    #[test]
+    // A read at :59 is repeated and the rolled-over second read wins.
+    fn read_now_rereads_at_59_rollover() {
+        let first = [0x99, 0x59, 0x03, 0x15, 0x08, 0x09, 0x12, 0x26];
+        let second = [0x01, 0x00, 0x04, 0x15, 0x08, 0x09, 0x12, 0x26];
+        let exp = [
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x00]),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], first.to_vec()),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], second.to_vec()),
+        ];
+
+        let t = with_device(&exp, |c| c.read_now()).unwrap();
+
+        assert_eq!((t.minutes, t.seconds), (4, 0));
+    }
+
+    #[test]
+    // A read at :59 that is still :59 on the repeat keeps the first data.
+    fn read_now_rereads_at_59_confirmed() {
+        let first = [0x10, 0x59, 0x03, 0x15, 0x08, 0x09, 0x12, 0x26];
+        let second = [0x60, 0x59, 0x03, 0x15, 0x08, 0x09, 0x12, 0x26];
+        let exp = [
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x00]),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], first.to_vec()),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], second.to_vec()),
+        ];
+
+        let t = with_device(&exp, |c| c.read_now()).unwrap();
+
+        assert_eq!((t.minutes, t.seconds, t.hundredths), (3, 59, 10));
+    }
+
+    #[test]
+    // A weekday byte with more than one bit set is reported as invalid time.
+    fn read_now_rejects_bad_weekday() {
+        let mut block = WED_BLOCK;
+        block[4] = 0x03;
+        let exp = [
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x00]),
+            Transaction::write_read(ADDR, vec![HUNDREDTHS], block.to_vec()),
+        ];
+
+        let r = with_device(&exp, |c| c.read_now());
+
+        assert!(matches!(r, Err(DeviceError::TimeInvalid)));
+    }
+
+    #[test]
+    // set_datetime follows RESET on, burst write, RESET off, flag clear.
+    fn set_datetime_sequence() {
+        let exp = [
+            // Reserved bits 7:6 read back set must be written as 0; EIE (bit 2) is kept.
+            Transaction::write_read(ADDR, vec![CONTROL], vec![0xC4]),
+            Transaction::write(ADDR, vec![CONTROL, 0x05]),
+            Transaction::write(
+                ADDR,
+                vec![SECONDS, 0x28, 0x03, 0x15, 0x08, 0x09, 0x12, 0x26],
+            ),
+            Transaction::write(ADDR, vec![CONTROL, 0x04]),
+            Transaction::write_read(ADDR, vec![FLAG], vec![0x13]),
+            Transaction::write(ADDR, vec![FLAG, 0x10]),
+        ];
+
+        with_device(&exp, |c| c.set_datetime(&wednesday())).unwrap();
+    }
+
+    #[test]
+    // Out-of-range fields are rejected before any bus traffic.
+    fn set_datetime_rejects_out_of_range() {
+        let bad = [
+            DeviceClockData {
+                hours: 24,
+                ..wednesday()
+            },
+            DeviceClockData {
+                month: 13,
+                ..wednesday()
+            },
+            DeviceClockData {
+                month: 0,
+                ..wednesday()
+            },
+            DeviceClockData {
+                date: 0,
+                ..wednesday()
+            },
+            DeviceClockData {
+                seconds: 60,
+                ..wednesday()
+            },
+            DeviceClockData {
+                year: 100,
+                ..wednesday()
+            },
+        ];
+
+        for d in bad {
+            let r = with_device(&[], |c| c.set_datetime(&d));
+            assert!(matches!(r, Err(DeviceError::InvalidValue)), "{d:?}");
+        }
+    }
+
+    #[test]
+    // Only single-bit weekday bytes convert, and 0-6 offsets map to the right day.
+    fn weekday_conversions() {
+        use crate::Weekday;
+
+        for bad in [0u8, 3, 0x80, 0xFF] {
+            assert_eq!(Weekday::try_from(bad), Err(bad));
+        }
+        assert_eq!(Weekday::try_from(64), Ok(Weekday::Saturday));
+        assert_eq!(Weekday::from_sunday_zero_offset(0), Some(Weekday::Sunday));
+        assert_eq!(
+            Weekday::from_sunday_zero_offset(3),
+            Some(Weekday::Wednesday)
+        );
+        assert_eq!(Weekday::from_sunday_zero_offset(6), Some(Weekday::Saturday));
+        assert_eq!(Weekday::from_sunday_zero_offset(7), None);
     }
 }

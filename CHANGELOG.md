@@ -17,6 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - __Breaking Change__: New public API.
+- __Breaking Change__: `DeviceClockData.weekday` is now the exported `Weekday` enum, not a raw `u8`. `Weekday::from` is replaced by the fallible `TryFrom<u8>` and by `Weekday::from_sunday_zero_offset`.
+- __Breaking Change__: `DeviceError` is now `Bus | InvalidValue | TimeInvalid`. `ClockRead(String)` is removed, and the crate no longer needs `alloc`.
+- `set_datetime` follows the manual's RESET procedure and writes the time in a single I2C transaction.
+- `read_now` reads the time in a single I2C transaction, re-reads at :59 to avoid torn readings, and masks the unused bits.
+
+### Added
+
+- `read_now` returns `DeviceError::TimeInvalid` while the chip's V2F flag is set, i.e. after power-on or a voltage drop. `set_datetime` clears V1F/V2F.
+- `set_datetime` returns `DeviceError::InvalidValue` for out-of-range fields, without touching the bus.
+- `DeviceError` implements `Display` and `core::error::Error`.
+
+### Fixed
+
+- `DateTimeBuilder::build` dropped the weekday.
 
 ## [4.0.0] - 06 October 2024
 

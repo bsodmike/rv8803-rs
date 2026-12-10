@@ -7,8 +7,6 @@
 // #![deny(missing_docs)]
 // #![deny(dead_code, unused_imports)]
 
-extern crate alloc;
-
 mod error;
 #[allow(dead_code)]
 mod formatter;
@@ -35,7 +33,7 @@ pub use crate::{
     chip::{Config, Device, DeviceError, I2cAddressing, I2cInterface},
     log::ReadingFormatter,
 };
-pub use models::DeviceClockData;
+pub use models::{DeviceClockData, Weekday};
 
 /// Re-exports
 pub mod prelude {}
