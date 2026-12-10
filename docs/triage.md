@@ -39,7 +39,7 @@ Fix one of two ways: use the macros or remove them, and export or remove the dea
 
 `src/lib.rs:6` enables `feature(doc_auto_cfg)`. Current nightly rejects that with `E0557: feature has been removed`. Fix: keep only `feature(doc_cfg)`.
 
-### 3. `linux-embedded-hal` is a normal dependency on Linux. Confirmed.
+### 3. `linux-embedded-hal` is a normal dependency on Linux. Fixed in `4cc3ca1`, as a dev-dependency (version bumped to 0.5, `i2c` feature only).
 
 `Cargo.toml:27-28` puts it under `[target.'cfg(target_os = "linux")'.dependencies]`. Every Linux user of this `no_std` library therefore pulls in a std HAL that the library never uses. Only `examples/basic.rs:22` uses it (`I2cdev`), and examples can use dev-dependencies. The example needs only the crate's `i2c` feature, but the defaults also enable `gpio_cdev`, `gpio_sysfs` and `spi`. Fix, tested on a copy (the lib warning goes away and the example still builds):
 
